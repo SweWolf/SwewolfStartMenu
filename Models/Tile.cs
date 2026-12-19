@@ -1,0 +1,89 @@
+using System.ComponentModel;
+using System.Text.Json.Serialization;
+using System.Windows.Media;
+using SwewolfStartMenu.Services;
+
+namespace SwewolfStartMenu.Models;
+
+public enum TileSize
+{
+    Small,   // 1 x 1
+    Medium,  // 2 x 2
+    Wide,    // 4 x 2
+    Large    // 4 x 4
+}
+
+/// <summary>One tile in a layout. This class is saved to the layout's JSON file.</summary>
+public class Tile : INotifyPropertyChanged
+{
+    private string _name = "";
+    private TileSize _size = TileSize.Medium;
+    private string? _color;
+
+    public string Name
+    {
+        get => _name;
+        set { _name = value; Raise(nameof(Name)); }
+    }
+
+    /// <summary>The shortcut (.lnk), program, folder or shell:AppsFolder path to start.</summary>
+    public string Path { get; set; } = "";
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public TileSize Size
+    {
+        get => _size;
+        set
+        {
+            _size = value;
+            Raise(nameof(Size));
+            Raise(nameof(ColSpan));
+            Raise(nameof(RowSpan));
+        }
+    }
+
+    /// <summary>Tile color as #RRGGBB or #AARRGGBB. Empty means the default color.</summary>
+    public string? Color
+    {
+        get => _color;
+        set { _color = value; Raise(nameof(Color)); Raise(nameof(Brush)); }
+    }
+
+    [JsonIgnore]
+    public int ColSpan => Size switch { TileSize.Small => 1, TileSize.Medium => 2, _ => 4 };
+
+    [JsonIgnore]
+    public int RowSpan => Size switch { TileSize.Small => 1, TileSize.Medium => 2, TileSize.Wide => 2, _ => 4 };
+
+    [JsonIgnore]
+    public bool ShowName => Size != TileSize.Small;
+
+    [JsonIgnore]
+    public Brush Brush
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Color))
+            {
+                try { return (Brush)new BrushConverter().ConvertFromString(Color)!; }
+                catch (FormatException) { /* fall through to the default color */ }
+            }
+            return DefaultBrush;
+        }
+    }
+
+    [JsonIgnore]
+    public ImageSource? Icon => ShellIcons.Get(Path, 128);
+
+    private static readonly Brush DefaultBrush = MakeDefaultBrush();
+
+    private static Brush MakeDefaultBrush()
+    {
+        var b = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xCC, 0x00, 0x78, 0xD7));
+        b.Freeze();
+        return b;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

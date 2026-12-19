@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SwewolfStartMenu</RootNamespace>
+    <Version>0.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AssemblyTitle>SweWolf Start Menu</AssemblyTitle>
+    <Product>SweWolf Start Menu</Product>
+    <Company>SweWolf Software</Company>
+    <Copyright>SweWolf Software</Copyright>
+    <Authors>SweWolf</Authors>
+    <Description>A full-screen tile start menu</Description>
+  </PropertyGroup>
+
+</Project>
