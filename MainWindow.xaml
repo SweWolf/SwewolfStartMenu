@@ -77,7 +77,8 @@
     </Window.Resources>
 
     <!-- Right-click on the empty background (tiles, groups and list items handle their own menus first) -->
-    <Grid Background="#E8101822" ContextMenuOpening="Background_ContextMenuOpening">
+    <Grid Background="#E8101822" ContextMenuOpening="Background_ContextMenuOpening"
+          MouseLeftButtonDown="Background_MouseLeftButtonDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -136,10 +137,32 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Margin="0,0,44,24">
-                            <TextBox Style="{StaticResource GroupTitleBox}"
-                                     Text="{Binding Title, UpdateSourceTrigger=LostFocus}"
-                                     ContextMenuOpening="GroupTitle_ContextMenuOpening"
-                                     LostFocus="GroupTitle_LostFocus"/>
+                            <!-- Without a title nothing is shown, but pointing here shows a hint, so the title can be typed again -->
+                            <Grid x:Name="titleArea" Background="Transparent">
+                                <TextBox x:Name="titleBox" Style="{StaticResource GroupTitleBox}"
+                                         Text="{Binding Title, UpdateSourceTrigger=LostFocus}"
+                                         ContextMenuService.IsEnabled="False"
+                                         PreviewMouseRightButtonUp="GroupTitle_RightClick"
+                                         LostFocus="GroupTitle_LostFocus"/>
+                                <TextBlock Text="Name this group" FontSize="15" Margin="2,2,0,10" Foreground="#66A9B4C0"
+                                           IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Title}" Value=""/>
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Grid}}" Value="True"/>
+                                                        <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=Grid}}" Value="False"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                             <!-- The background makes the empty area of the group a drop target too -->
                             <ItemsControl ItemsSource="{Binding Tiles}" AllowDrop="True" Background="#01FFFFFF"
                                           Drop="Group_Drop" DragOver="Group_DragOver" DragLeave="Group_DragLeave">

@@ -134,7 +134,7 @@ public partial class MainWindow : Window
     /// Opens a context menu at the mouse. A menu that is only assigned to ContextMenu inside the
     /// ContextMenuOpening event is not shown by WPF, so it is opened here directly.
     /// </summary>
-    private static void ShowMenu(FrameworkElement target, ContextMenu menu, ContextMenuEventArgs e)
+    private static void ShowMenu(FrameworkElement target, ContextMenu menu, RoutedEventArgs e)
     {
         menu.PlacementTarget = target;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
@@ -489,17 +489,33 @@ public partial class MainWindow : Window
     private void GroupTitle_LostFocus(object sender, RoutedEventArgs e) =>
         Dispatcher.BeginInvoke(SaveLayout, DispatcherPriority.Background);
 
-    private void GroupTitle_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    // A text box has its own Cut/Copy/Paste menu, which wins over ours, so the group title menu is opened by hand.
+    private void GroupTitle_RightClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement element || element.DataContext is not TileGroup group) return;
 
         var menu = new ContextMenu();
+        bool renaming = false;
         AddItem(menu, "Rename group", (_, _) =>
         {
+            renaming = true;
             var box = (TextBox)element;
             box.Focus();
             box.SelectAll();
         });
+        // The right-click put the cursor in the title box: take it out again unless the user wants to type.
+        menu.Closed += (_, _) =>
+        {
+            if (!renaming) Dispatcher.BeginInvoke(() => SearchBox.Focus(), DispatcherPriority.ApplicationIdle);
+        };
+        if (!string.IsNullOrEmpty(group.Title))
+        {
+            AddItem(menu, "Remove title", (_, _) =>
+            {
+                group.Title = ""; // the tiles stay exactly where they are
+                SaveLayout();
+            });
+        }
         AddItem(menu, "New group", (_, _) => AddGroup());
         var width = new MenuItem { Header = "Width" };
         foreach (int columns in new[] { 6, 8, 10, 12, 16, 20, 24, 32 })
@@ -528,16 +544,47 @@ public partial class MainWindow : Window
             SaveLayout();
         });
         menu.Items.Add(new Separator());
-        AddItem(menu, "Delete group", (_, _) =>
+        if (group.Tiles.Count > 0)
+        {
+            var keep = new MenuItem { Header = "Delete group, keep its tiles", IsEnabled = _layout.Groups.Count > 1 };
+            keep.Click += (_, _) => DeleteGroupKeepTiles(group);
+            menu.Items.Add(keep);
+        }
+        AddItem(menu, group.Tiles.Count > 0 ? "Delete group and its tiles" : "Delete group", (_, _) =>
         {
             if (group.Tiles.Count > 0 && MessageBox.Show(this,
-                    $"Delete the group \"{group.Title}\" and its {group.Tiles.Count} tiles?",
+                    $"Delete the group {GroupName(group)} and its {group.Tiles.Count} tiles?",
                     AppPaths.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             _layout.Groups.Remove(group);
             SaveLayout();
         });
         ShowMenu(element, menu, e);
+    }
+
+    private static string GroupName(TileGroup group) =>
+        string.IsNullOrWhiteSpace(group.Title) ? "(no title)" : $"\"{group.Title}\"";
+
+    /// <summary>
+    /// Removes a group but moves its tiles into the group before it (or after it, for the first group).
+    /// A tile keeps its column and row when that place is free there, otherwise it takes the nearest free one.
+    /// </summary>
+    private void DeleteGroupKeepTiles(TileGroup group)
+    {
+        int index = _layout.Groups.IndexOf(group);
+        var target = index > 0 ? _layout.Groups[index - 1] : _layout.Groups.ElementAtOrDefault(1);
+        if (target == null) return;
+
+        foreach (var tile in group.Tiles.ToList())
+        {
+            if (!TileGrid.Fits(target.Tiles, tile.Col, tile.Row, tile.ColSpan, tile.RowSpan, null))
+                (tile.Col, tile.Row) = TileGrid.NearestFree(target.Tiles, tile, tile.Col, tile.Row);
+            target.Tiles.Add(tile);
+        }
+        group.Tiles.Clear();
+        TileGrid.EnsureWidth(target, withSpare: true);
+        _layout.Groups.Remove(group);
+        SaveLayout();
     }
 
     // ---------- All apps and search ----------
@@ -604,8 +651,22 @@ public partial class MainWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
+    // A click on the empty background ends editing a group title.
+    private void Background_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Keyboard.FocusedElement is TextBox box && box != SearchBox) SearchBox.Focus();
+    }
+
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Enter or Esc in a group title finishes the edit (the search box takes the focus back).
+        if ((e.Key == Key.Enter || e.Key == Key.Escape) && Keyboard.FocusedElement is TextBox title && title != SearchBox)
+        {
+            SearchBox.Focus();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape)
         {
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
