@@ -41,6 +41,10 @@ public static class StartMenuScanner
             }
         }
 
+        // Store apps (Notepad, Calculator, Settings...) have no shortcut files
+        foreach (var store in StoreApps.Enumerate())
+            byName.TryAdd(store.Name, store);
+
         return byName.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
