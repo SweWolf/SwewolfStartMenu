@@ -77,7 +77,16 @@ public partial class MainWindow : Window
 
     private void LayoutButton_Click(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = LayoutButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = BuildLayoutMenu();
+        menu.PlacementTarget = LayoutButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The menu of the Layout button. Also used by the right-click menu on the empty background.</summary>
+    private ContextMenu BuildLayoutMenu()
+    {
+        var menu = new ContextMenu();
 
         foreach (string file in LayoutStore.ListLayoutFiles())
         {
@@ -101,7 +110,28 @@ public partial class MainWindow : Window
         AddItem(menu, "Open layout file...", (_, _) => OpenLayoutDialog());
         AddItem(menu, "Open layouts folder", (_, _) => OpenLayoutsFolder());
 
+        return menu;
+    }
+
+    /// <summary>Right-click on the empty background: group and layout commands.</summary>
+    private void Background_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var menu = BuildLayoutMenu();
+        menu.Items.Add(new Separator());
+        AddItem(menu, "Close", (_, _) => Close());
+        ShowMenu((FrameworkElement)sender, menu, e);
+    }
+
+    /// <summary>
+    /// Opens a context menu at the mouse. A menu that is only assigned to ContextMenu inside the
+    /// ContextMenuOpening event is not shown by WPF, so it is opened here directly.
+    /// </summary>
+    private static void ShowMenu(FrameworkElement target, ContextMenu menu, ContextMenuEventArgs e)
+    {
+        menu.PlacementTarget = target;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         menu.IsOpen = true;
+        e.Handled = true;
     }
 
     private static string LayoutNameOf(string path)
@@ -188,17 +218,71 @@ public partial class MainWindow : Window
 
     // ---------- Starting programs ----------
 
-    private void Launch(string path)
+    private static bool IsStoreApp(string path) => path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
+
+    private void Launch(string path, bool asAdmin = false)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            var info = new ProcessStartInfo(path) { UseShellExecute = true };
+            if (asAdmin) info.Verb = "runas";
+            Process.Start(info);
             Close();
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // The user canceled the administrator prompt: stay in the menu.
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
         {
             ShowMessage($"\"{path}\" could not be started:\n{ex.Message}", MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>Shows the program's file in Windows Explorer. For a shortcut, that is the file it points to.</summary>
+    private void OpenFileLocation(string path)
+    {
+        string target = path;
+        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            string? resolved = ShortcutTarget(path);
+            if (!string.IsNullOrEmpty(resolved) && (File.Exists(resolved) || Directory.Exists(resolved))) target = resolved;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true });
+            Close();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            ShowMessage($"The folder could not be opened:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
+    private static string? ShortcutTarget(string lnkPath)
+    {
+        try
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            dynamic link = shell.CreateShortcut(lnkPath);
+            return (string)link.TargetPath;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException
+                                       or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException
+                                       or ArgumentNullException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The commands every program has in a right-click menu: Open, Run as administrator, Open file location.</summary>
+    private void AddProgramItems(ContextMenu menu, string path)
+    {
+        AddItem(menu, "Open", (_, _) => Launch(path));
+        if (IsStoreApp(path)) return; // Store apps have neither an administrator mode nor a file location
+        AddItem(menu, "Run as administrator", (_, _) => Launch(path, asAdmin: true));
+        AddItem(menu, "Open file location", (_, _) => OpenFileLocation(path));
     }
 
     private void ShowMessage(string text, MessageBoxImage icon) =>
@@ -276,6 +360,16 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
 
+        AddProgramItems(menu, tile.Path);
+        menu.Items.Add(new Separator());
+        AddItem(menu, "Rename...", (_, _) =>
+        {
+            var prompt = new PromptWindow("Rename tile", "Name of the tile:", tile.Name) { Owner = this };
+            if (prompt.ShowDialog() != true) return;
+            tile.Name = prompt.Value;
+            SaveLayout();
+        });
+
         var size = new MenuItem { Header = "Size" };
         foreach (TileSize s in Enum.GetValues<TileSize>())
         {
@@ -303,7 +397,7 @@ public partial class MainWindow : Window
             SaveLayout();
         });
 
-        element.ContextMenu = menu;
+        ShowMenu(element, menu, e);
     }
 
     private static void AddItem(ContextMenu menu, string header, RoutedEventHandler click)
@@ -323,6 +417,14 @@ public partial class MainWindow : Window
         if (sender is not FrameworkElement element || element.DataContext is not TileGroup group) return;
 
         var menu = new ContextMenu();
+        AddItem(menu, "Rename group", (_, _) =>
+        {
+            var box = (TextBox)element;
+            box.Focus();
+            box.SelectAll();
+        });
+        AddItem(menu, "New group", (_, _) => AddGroup());
+        menu.Items.Add(new Separator());
         AddItem(menu, "Delete group", (_, _) =>
         {
             if (group.Tiles.Count > 0 && MessageBox.Show(this,
@@ -332,7 +434,7 @@ public partial class MainWindow : Window
             _layout.Groups.Remove(group);
             SaveLayout();
         });
-        element.ContextMenu = menu;
+        ShowMenu(element, menu, e);
     }
 
     // ---------- All apps and search ----------
@@ -369,13 +471,29 @@ public partial class MainWindow : Window
         if (sender is not FrameworkElement element || element.DataContext is not AppEntry app) return;
 
         var menu = new ContextMenu();
-        AddItem(menu, "Pin to Start", (_, _) =>
+        AddProgramItems(menu, app.Path);
+        menu.Items.Add(new Separator());
+
+        var pinned = _layout.Groups.SelectMany(g => g.Tiles).FirstOrDefault(
+            t => string.Equals(t.Path, app.Path, StringComparison.OrdinalIgnoreCase));
+        if (pinned == null)
         {
-            if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1" });
-            _layout.Groups[0].Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
-            SaveLayout();
-        });
-        element.ContextMenu = menu;
+            AddItem(menu, "Pin to Start", (_, _) =>
+            {
+                if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1" });
+                _layout.Groups[0].Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
+                SaveLayout();
+            });
+        }
+        else
+        {
+            AddItem(menu, "Unpin from Start", (_, _) =>
+            {
+                FindGroup(pinned)?.Tiles.Remove(pinned);
+                SaveLayout();
+            });
+        }
+        ShowMenu(element, menu, e);
     }
 
     // ---------- Window ----------
