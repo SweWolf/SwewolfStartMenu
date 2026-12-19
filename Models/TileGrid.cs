@@ -6,13 +6,22 @@ namespace SwewolfStartMenu.Models;
 /// </summary>
 public static class TileGrid
 {
-    /// <summary>Small cells across a group (6 = three medium tiles). Keep in sync with TilePanel.Columns in the XAML.</summary>
-    public const int Columns = 6;
+    /// <summary>Small cells across a group when it holds nothing further out (6 = three medium tiles). Keep in sync with TilePanel.Columns in the XAML.</summary>
+    public const int DefaultColumns = 6;
+
+    /// <summary>Width of a new group.</summary>
+    public const int NewGroupColumns = 8;
+
+    /// <summary>Empty columns kept to the right of the furthest tile, so there is always room to drop one further out.</summary>
+    public const int SpareColumns = 4;
+
+    /// <summary>The furthest right a tile can go. A group grows to the right as tiles are placed further out.</summary>
+    public const int MaxColumns = 40;
 
     /// <summary>True when a tile of this size fits at this place without touching another tile.</summary>
     public static bool Fits(IEnumerable<Tile> tiles, int col, int row, int colSpan, int rowSpan, Tile? ignore)
     {
-        if (col < 0 || row < 0 || col + colSpan > Columns) return false;
+        if (col < 0 || row < 0 || col + colSpan > MaxColumns) return false;
         foreach (var t in tiles)
         {
             if (t == ignore || t.Col < 0 || t.Row < 0) continue;
@@ -23,12 +32,13 @@ public static class TileGrid
         return true;
     }
 
-    /// <summary>The first free place, scanning row by row from the top left.</summary>
+    /// <summary>The first free place, scanning row by row from the top left, within the default width.</summary>
     public static (int Col, int Row) FirstFree(IEnumerable<Tile> tiles, Tile tile)
     {
         var list = tiles.ToList();
+        int width = Math.Max(DefaultColumns, tile.ColSpan);
         for (int row = 0; ; row++)
-            for (int col = 0; col + tile.ColSpan <= Columns; col++)
+            for (int col = 0; col + tile.ColSpan <= width; col++)
                 if (Fits(list, col, row, tile.ColSpan, tile.RowSpan, tile))
                     return (col, row);
     }
@@ -43,7 +53,7 @@ public static class TileGrid
         long bestDistance = long.MaxValue;
         for (int row = 0; row <= lastRow; row++)
         {
-            for (int col = 0; col + tile.ColSpan <= Columns; col++)
+            for (int col = 0; col + tile.ColSpan <= MaxColumns; col++)
             {
                 if (!Fits(list, col, row, tile.ColSpan, tile.RowSpan, tile)) continue;
                 long dc = col - wantCol, dr = row - wantRow;
@@ -63,6 +73,7 @@ public static class TileGrid
     public static bool Normalize(TileGroup group, Tile? keepFirst = null)
     {
         var before = group.Tiles.Select(t => (t.Col, t.Row)).ToList();
+        int columnsBefore = group.Columns;
 
         var order = group.Tiles.ToList();
         if (keepFirst != null && order.Remove(keepFirst)) order.Insert(0, keepFirst);
@@ -80,8 +91,29 @@ public static class TileGrid
             placed.Add(t);
         }
 
+        EnsureWidth(group);
+
         var after = group.Tiles.Select(t => (t.Col, t.Row)).ToList();
-        return !before.SequenceEqual(after);
+        return !before.SequenceEqual(after) || group.Columns != columnsBefore;
+    }
+
+    /// <summary>The column just right of the furthest tile.</summary>
+    public static int Extent(TileGroup group) =>
+        group.Tiles.Where(t => t.Col >= 0).Select(t => t.Col + t.ColSpan).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// Makes the group wide enough for its tiles, and gives a group without a width its first one.
+    /// With <paramref name="withSpare"/> (after a drop) it also keeps spare columns to the right of the
+    /// furthest tile. Only ever grows the group, so the groups beside it stay where they are.
+    /// </summary>
+    public static void EnsureWidth(TileGroup group, bool withSpare = false)
+    {
+        int extent = Extent(group);
+        int wanted = group.Columns <= 0 ? Math.Max(NewGroupColumns, extent + SpareColumns)
+                   : withSpare ? extent + SpareColumns
+                   : extent;
+        wanted = Math.Min(wanted, MaxColumns);
+        if (group.Columns < wanted) group.Columns = wanted;
     }
 
     /// <summary>Forgets all places and packs the tiles again, in their list order.</summary>

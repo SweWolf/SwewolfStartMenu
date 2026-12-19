@@ -19,6 +19,19 @@ public class TileGroup : INotifyPropertyChanged
 
     public ObservableCollection<Tile> Tiles { get; set; } = new();
 
+    private int _columns;
+
+    /// <summary>
+    /// Width of the group in small cells. It grows when a tile is placed near its right edge and
+    /// never shrinks by itself, so dropping a tile never moves the rest of the board.
+    /// 0 means not set yet (older files): it is filled in when the layout loads.
+    /// </summary>
+    public int Columns
+    {
+        get => _columns;
+        set { _columns = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Columns))); }
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 

@@ -5,7 +5,8 @@
         Title="SweWolf Start Menu"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True"
         Background="Transparent" Topmost="True" ShowInTaskbar="False"
-        PreviewKeyDown="Window_PreviewKeyDown" PreviewTextInput="Window_PreviewTextInput">
+        PreviewKeyDown="Window_PreviewKeyDown" PreviewTextInput="Window_PreviewTextInput"
+        PreviewDragOver="Window_PreviewDragOver">
 
     <Window.Resources>
         <SolidColorBrush x:Key="TextBrush" Color="#FFF2F5F8"/>
@@ -134,7 +135,7 @@
 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Margin="0,0,44,24" Width="444">
+                        <StackPanel Margin="0,0,44,24">
                             <TextBox Style="{StaticResource GroupTitleBox}"
                                      Text="{Binding Title, UpdateSourceTrigger=LostFocus}"
                                      ContextMenuOpening="GroupTitle_ContextMenuOpening"
@@ -144,7 +145,7 @@
                                           Drop="Group_Drop" DragOver="Group_DragOver" DragLeave="Group_DragLeave">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
-                                        <c:TilePanel Columns="6" CellSize="74"/>
+                                        <c:TilePanel Columns="{Binding Columns}" CellSize="74"/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>

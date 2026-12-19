@@ -220,7 +220,7 @@ public partial class MainWindow : Window
 
     private void AddGroup()
     {
-        _layout.Groups.Add(new TileGroup { Title = $"Group {_layout.Groups.Count + 1}" });
+        _layout.Groups.Add(new TileGroup { Title = $"Group {_layout.Groups.Count + 1}", Columns = TileGrid.NewGroupColumns });
         SaveLayout();
     }
 
@@ -318,8 +318,16 @@ public partial class MainWindow : Window
 
         _dragged = true;
         var tile = _pressedTile;
-        DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(typeof(Tile), tile), DragDropEffects.Move);
-        _pressedTile = null;
+
+        try
+        {
+            DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(typeof(Tile), tile), DragDropEffects.Move);
+        }
+        finally
+        {
+            foreach (var panel in FindAll<TilePanel>(GroupsList)) panel.SetGhost(null);
+            _pressedTile = null;
+        }
     }
 
     private void Tile_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -344,7 +352,7 @@ public partial class MainWindow : Window
         var pos = e.GetPosition(panel);
         int col = (int)Math.Round((pos.X - _grabOffset.X) / panel.CellSize);
         int row = (int)Math.Round((pos.Y - _grabOffset.Y) / panel.CellSize);
-        col = Math.Clamp(col, 0, TileGrid.Columns - tile.ColSpan);
+        col = Math.Clamp(col, 0, TileGrid.MaxColumns - tile.ColSpan);
         row = Math.Max(row, 0);
 
         if (!TileGrid.Fits(group.Tiles, col, row, tile.ColSpan, tile.RowSpan, tile))
@@ -379,9 +387,28 @@ public partial class MainWindow : Window
             }
             t.Tile.Col = t.Col;
             t.Tile.Row = t.Row;
+            TileGrid.EnsureWidth(t.Group, withSpare: true); // dropping near the right edge makes the group wider
             SaveLayout();
         }
         e.Handled = true;
+    }
+
+    private static IEnumerable<T> FindAll<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) yield return found;
+            foreach (var deeper in FindAll<T>(child)) yield return deeper;
+        }
+    }
+
+    // Dragging near the left or right edge of the screen scrolls the board sideways.
+    private void Window_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        double x = e.GetPosition(this).X;
+        if (x > ActualWidth - 40) TilesScroll.ScrollToHorizontalOffset(TilesScroll.HorizontalOffset + 12);
+        else if (x < 40) TilesScroll.ScrollToHorizontalOffset(TilesScroll.HorizontalOffset - 12);
     }
 
     private TileGroup? FindGroup(Tile tile) => _layout.Groups.FirstOrDefault(g => g.Tiles.Contains(tile));
@@ -474,6 +501,27 @@ public partial class MainWindow : Window
             box.SelectAll();
         });
         AddItem(menu, "New group", (_, _) => AddGroup());
+        var width = new MenuItem { Header = "Width" };
+        foreach (int columns in new[] { 6, 8, 10, 12, 16, 20, 24, 32 })
+        {
+            int chosen = columns;
+            var item = new MenuItem { Header = $"{columns} columns", IsCheckable = true, IsChecked = group.Columns == columns };
+            item.Click += (_, _) =>
+            {
+                group.Columns = Math.Max(chosen, TileGrid.Extent(group)); // never narrower than its tiles
+                SaveLayout();
+            };
+            width.Items.Add(item);
+        }
+        var fit = new MenuItem { Header = "Fit to tiles" };
+        fit.Click += (_, _) =>
+        {
+            group.Columns = Math.Max(TileGrid.DefaultColumns, TileGrid.Extent(group));
+            SaveLayout();
+        };
+        width.Items.Add(new Separator());
+        width.Items.Add(fit);
+        menu.Items.Add(width);
         AddItem(menu, "Arrange tiles automatically", (_, _) =>
         {
             TileGrid.Repack(group);
@@ -535,7 +583,7 @@ public partial class MainWindow : Window
         {
             AddItem(menu, "Pin to Start", (_, _) =>
             {
-                if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1" });
+                if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1", Columns = TileGrid.NewGroupColumns });
                 _layout.Groups[0].Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
                 TileGrid.Normalize(_layout.Groups[0]);
                 SaveLayout();

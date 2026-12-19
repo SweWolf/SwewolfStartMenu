@@ -12,6 +12,7 @@ namespace SwewolfStartMenu.Controls;
 public class TilePanel : Panel
 {
     private const int SpareRows = 2;
+    private const int MaxColumns = 40; // keep equal to TileGrid.MaxColumns
     private const int MinRows = 2;
 
     private static FrameworkPropertyMetadata LayoutProperty(int defaultValue) =>
@@ -43,7 +44,7 @@ public class TilePanel : Panel
         nameof(CellSize), typeof(double), typeof(TilePanel),
         new FrameworkPropertyMetadata(74.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
-    /// <summary>Number of small cells across (6 = three medium tiles).</summary>
+    /// <summary>Number of small cells across. The panel is wider if a tile sits further out.</summary>
     public int Columns
     {
         get => (int)GetValue(ColumnsProperty);
@@ -85,24 +86,26 @@ public class TilePanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        int rows = 0;
+        int rows = 0, cols = Columns;
         foreach (UIElement child in InternalChildren)
         {
-            int cs = Math.Clamp(GetColSpan(child), 1, Columns);
+            int cs = Math.Clamp(GetColSpan(child), 1, MaxColumns);
             int rs = Math.Max(1, GetRowSpan(child));
             child.Measure(new Size(cs * CellSize, rs * CellSize));
             rows = Math.Max(rows, Math.Max(GetRow(child), 0) + rs);
+            cols = Math.Max(cols, Math.Max(GetCol(child), 0) + cs);
         }
-        return new Size(Columns * CellSize, (Math.Max(rows, MinRows) + SpareRows) * CellSize);
+        cols = Math.Min(cols, MaxColumns);
+        return new Size(cols * CellSize, (Math.Max(rows, MinRows) + SpareRows) * CellSize);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         foreach (UIElement child in InternalChildren)
         {
-            int cs = Math.Clamp(GetColSpan(child), 1, Columns);
+            int cs = Math.Clamp(GetColSpan(child), 1, MaxColumns);
             int rs = Math.Max(1, GetRowSpan(child));
-            int col = Math.Clamp(GetCol(child), 0, Columns - cs);
+            int col = Math.Clamp(GetCol(child), 0, MaxColumns - cs);
             int row = Math.Max(GetRow(child), 0);
             child.Arrange(new Rect(col * CellSize, row * CellSize, cs * CellSize, rs * CellSize));
         }
