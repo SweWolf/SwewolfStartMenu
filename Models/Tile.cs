@@ -49,6 +49,23 @@ public class Tile : INotifyPropertyChanged
         set { _color = value; Raise(nameof(Color)); Raise(nameof(Brush)); }
     }
 
+    private int _col = -1;
+    private int _row = -1;
+
+    /// <summary>Column of the tile's top left cell in its group. -1 means no place yet (it gets one when the layout loads).</summary>
+    public int Col
+    {
+        get => _col;
+        set { _col = value; Raise(nameof(Col)); }
+    }
+
+    /// <summary>Row of the tile's top left cell in its group. -1 means no place yet.</summary>
+    public int Row
+    {
+        get => _row;
+        set { _row = value; Raise(nameof(Row)); }
+    }
+
     [JsonIgnore]
     public int ColSpan => Size switch { TileSize.Small => 1, TileSize.Medium => 2, _ => 4 };
 

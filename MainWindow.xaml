@@ -141,7 +141,7 @@
                                      LostFocus="GroupTitle_LostFocus"/>
                             <!-- The background makes the empty area of the group a drop target too -->
                             <ItemsControl ItemsSource="{Binding Tiles}" AllowDrop="True" Background="#01FFFFFF"
-                                          Drop="Group_Drop" DragOver="Drag_Over">
+                                          Drop="Group_Drop" DragOver="Group_DragOver" DragLeave="Group_DragLeave">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <c:TilePanel Columns="6" CellSize="74"/>
@@ -149,6 +149,8 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemContainerStyle>
                                     <Style TargetType="ContentPresenter">
+                                        <Setter Property="c:TilePanel.Col" Value="{Binding Col}"/>
+                                        <Setter Property="c:TilePanel.Row" Value="{Binding Row}"/>
                                         <Setter Property="c:TilePanel.ColSpan" Value="{Binding ColSpan}"/>
                                         <Setter Property="c:TilePanel.RowSpan" Value="{Binding RowSpan}"/>
                                     </Style>
@@ -156,11 +158,10 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border x:Name="tile" Margin="2" Background="{Binding Brush}" Cursor="Hand"
-                                                AllowDrop="True" ToolTip="{Binding Name}"
+                                                ToolTip="{Binding Name}"
                                                 MouseLeftButtonDown="Tile_MouseLeftButtonDown"
                                                 MouseLeftButtonUp="Tile_MouseLeftButtonUp"
                                                 MouseMove="Tile_MouseMove"
-                                                Drop="Tile_Drop" DragOver="Drag_Over"
                                                 ContextMenuOpening="Tile_ContextMenuOpening">
                                             <Grid>
                                                 <Image Source="{Binding Icon}" Stretch="Uniform" Margin="12"

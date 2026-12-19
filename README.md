@@ -5,7 +5,7 @@ A full-screen tile start menu for Windows, in the style of the Windows 10 Start 
 ## Features
 
 - Always full screen, with tiles in groups (Small, Medium, Wide and Large)
-- Drag tiles to rearrange them. Right-click a tile, a group title, a row in the app list or the empty background for commands such as Run as administrator, Open file location, Rename, Size, Color and Unpin
+- Drag tiles to any free spot on the grid (gaps stay, and a ghost outline shows where the tile will land). Right-click a tile, a group title, a row in the app list or the empty background for commands such as Run as administrator, Open file location, Rename, Size, Color and Unpin
 - **All apps** list (Start Menu shortcuts and Store apps) and type-to-search, with "Pin to Start" in the right-click menu
 - Several layouts: each layout is one JSON file. Switch with **Layout**, or open a layout file from anywhere
 

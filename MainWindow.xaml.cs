@@ -7,6 +7,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using SwewolfStartMenu.Controls;
 using SwewolfStartMenu.Models;
 using SwewolfStartMenu.Services;
 
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     private Tile? _pressedTile;
     private Point _pressPoint;
     private bool _dragged;
+    private Point _grabOffset;
 
     public MainWindow()
     {
@@ -61,9 +63,15 @@ public partial class MainWindow : Window
     private void ShowLayout(StartLayout layout)
     {
         _layout = layout;
+
+        // Give every tile a place on the grid (older files and new layouts have none yet).
+        bool moved = false;
+        foreach (var group in layout.Groups) moved |= TileGrid.Normalize(group);
+
         GroupsList.ItemsSource = layout.Groups;
         LayoutNameText.Text = layout.Name;
         AppPaths.SaveLayoutPath(layout.FilePath);
+        if (moved && !string.IsNullOrEmpty(layout.FilePath)) SaveLayout();
     }
 
     private void SaveLayout()
@@ -296,6 +304,7 @@ public partial class MainWindow : Window
     {
         _pressedTile = TileOf(sender);
         _pressPoint = e.GetPosition(null);
+        _grabOffset = e.GetPosition((IInputElement)sender); // where on the tile it was picked up
         _dragged = false;
     }
 
@@ -321,37 +330,72 @@ public partial class MainWindow : Window
         if (click) Launch(tile!.Path);
     }
 
-    private void Drag_Over(object sender, DragEventArgs e)
+    /// <summary>
+    /// Where a tile dragged over a group would land: the cell under the tile's top left corner, or
+    /// the nearest free place if that spot is taken. Null when this is not a tile drag.
+    /// </summary>
+    private (TileGroup Group, TilePanel Panel, Tile Tile, int Col, int Row)? DropTarget(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(typeof(Tile)) ? DragDropEffects.Move : DragDropEffects.None;
+        if ((sender as FrameworkElement)?.DataContext is not TileGroup group ||
+            e.Data.GetData(typeof(Tile)) is not Tile tile ||
+            FindDescendant<TilePanel>((DependencyObject)sender) is not TilePanel panel)
+            return null;
+
+        var pos = e.GetPosition(panel);
+        int col = (int)Math.Round((pos.X - _grabOffset.X) / panel.CellSize);
+        int row = (int)Math.Round((pos.Y - _grabOffset.Y) / panel.CellSize);
+        col = Math.Clamp(col, 0, TileGrid.Columns - tile.ColSpan);
+        row = Math.Max(row, 0);
+
+        if (!TileGrid.Fits(group.Tiles, col, row, tile.ColSpan, tile.RowSpan, tile))
+            (col, row) = TileGrid.NearestFree(group.Tiles, tile, col, row);
+        return (group, panel, tile, col, row);
+    }
+
+    private void Group_DragOver(object sender, DragEventArgs e)
+    {
+        var target = DropTarget(sender, e);
+        e.Effects = target != null ? DragDropEffects.Move : DragDropEffects.None;
+        if (target is { } t) t.Panel.SetGhost((t.Col, t.Row, t.Tile.ColSpan, t.Tile.RowSpan));
         e.Handled = true;
     }
 
-    private void Tile_Drop(object sender, DragEventArgs e)
+    private void Group_DragLeave(object sender, DragEventArgs e)
     {
-        var target = TileOf(sender);
-        if (target != null && e.Data.GetData(typeof(Tile)) is Tile dragged && dragged != target)
-            MoveTile(dragged, FindGroup(target), target);
-        e.Handled = true;
+        if (FindDescendant<TilePanel>((DependencyObject)sender) is TilePanel panel) panel.SetGhost(null);
     }
 
     private void Group_Drop(object sender, DragEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is TileGroup group && e.Data.GetData(typeof(Tile)) is Tile dragged)
-            MoveTile(dragged, group, null);
+        var target = DropTarget(sender, e);
+        if (target is { } t)
+        {
+            t.Panel.SetGhost(null);
+            var from = FindGroup(t.Tile);
+            if (from != t.Group)
+            {
+                from?.Tiles.Remove(t.Tile);
+                t.Group.Tiles.Add(t.Tile);
+            }
+            t.Tile.Col = t.Col;
+            t.Tile.Row = t.Row;
+            SaveLayout();
+        }
         e.Handled = true;
     }
 
     private TileGroup? FindGroup(Tile tile) => _layout.Groups.FirstOrDefault(g => g.Tiles.Contains(tile));
 
-    /// <summary>Moves a tile into a group, before <paramref name="before"/>, or last when that is null.</summary>
-    private void MoveTile(Tile tile, TileGroup? toGroup, Tile? before)
+    private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
     {
-        if (toGroup == null) return;
-        FindGroup(tile)?.Tiles.Remove(tile);
-        int index = before == null ? toGroup.Tiles.Count : toGroup.Tiles.IndexOf(before);
-        toGroup.Tiles.Insert(Math.Max(0, index), tile);
-        SaveLayout();
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) return found;
+            var deeper = FindDescendant<T>(child);
+            if (deeper != null) return deeper;
+        }
+        return null;
     }
 
     private void Tile_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -375,7 +419,13 @@ public partial class MainWindow : Window
         {
             var item = new MenuItem { Header = s.ToString(), IsCheckable = true, IsChecked = tile.Size == s };
             var chosen = s;
-            item.Click += (_, _) => { tile.Size = chosen; SaveLayout(); };
+            item.Click += (_, _) =>
+            {
+                tile.Size = chosen;
+                // A bigger tile may run into its neighbors: they move away, this tile stays.
+                if (FindGroup(tile) is TileGroup g) TileGrid.Normalize(g, tile);
+                SaveLayout();
+            };
             size.Items.Add(item);
         }
         menu.Items.Add(size);
@@ -424,6 +474,11 @@ public partial class MainWindow : Window
             box.SelectAll();
         });
         AddItem(menu, "New group", (_, _) => AddGroup());
+        AddItem(menu, "Arrange tiles automatically", (_, _) =>
+        {
+            TileGrid.Repack(group);
+            SaveLayout();
+        });
         menu.Items.Add(new Separator());
         AddItem(menu, "Delete group", (_, _) =>
         {
@@ -482,6 +537,7 @@ public partial class MainWindow : Window
             {
                 if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1" });
                 _layout.Groups[0].Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
+                TileGrid.Normalize(_layout.Groups[0]);
                 SaveLayout();
             });
         }
