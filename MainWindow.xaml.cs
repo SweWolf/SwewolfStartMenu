@@ -347,6 +347,8 @@ public partial class MainWindow : Window
     {
         bool show = AllAppsButton.IsChecked == true || SearchBox.Text.Length > 0;
         AllAppsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        // Hide the tiles behind the list, or they show through it.
+        TilesScroll.Visibility = show ? Visibility.Hidden : Visibility.Visible;
     }
 
     private void AllAppsButton_Click(object sender, RoutedEventArgs e) => UpdateAllAppsVisibility();
