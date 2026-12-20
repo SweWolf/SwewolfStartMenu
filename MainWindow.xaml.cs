@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Activated += (_, _) => Topmost = true; // after the shortcut Properties window has been closed
+        StateChanged += Window_StateChanged;
+        ShowInTaskbar = AppPaths.MinimizeOnLaunch; // a button in the taskbar is needed to open it again after minimizing
 
         // Always full screen: the whole primary screen, over the taskbar.
         Left = 0;
@@ -284,6 +286,26 @@ public partial class MainWindow : Window
 
     private static bool IsStoreApp(string path) => path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>After something was started: closes the menu, or (Settings) minimizes it to the taskbar to be opened again from there.</summary>
+    private void LeaveMenu()
+    {
+        if (AppPaths.MinimizeOnLaunch) WindowState = WindowState.Minimized;
+        else Close();
+    }
+
+    /// <summary>Opened again from the taskbar: start fresh, as if the menu had just been started.</summary>
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized) return;
+
+        SearchBox.Clear();
+        AllAppsButton.IsChecked = false;
+        UpdateAllAppsVisibility();
+        Activate();
+        SearchBox.Focus();
+        StartBackgroundScan(); // programs may have been installed meanwhile; the list updates only if something changed
+    }
+
     private void Launch(string path, bool asAdmin = false)
     {
         try
@@ -291,7 +313,7 @@ public partial class MainWindow : Window
             var info = new ProcessStartInfo(path) { UseShellExecute = true };
             if (asAdmin) info.Verb = "runas";
             Process.Start(info);
-            Close();
+            LeaveMenu();
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
@@ -311,7 +333,7 @@ public partial class MainWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-            Close();
+            LeaveMenu();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -745,6 +767,8 @@ public partial class MainWindow : Window
         var window = new SettingsWindow { Owner = this };
         if (window.ShowDialog() != true) return;
 
+        ShowInTaskbar = AppPaths.MinimizeOnLaunch;
+
         // The tooltips may show something different now.
         foreach (var group in _layout.Groups)
             foreach (var tile in group.Tiles) tile.RefreshToolTip();
@@ -770,7 +794,7 @@ public partial class MainWindow : Window
         {
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
             else if (AllAppsButton.IsChecked == true) { AllAppsButton.IsChecked = false; UpdateAllAppsVisibility(); }
-            else Close();
+            else LeaveMenu(); // closes, or minimizes when Settings says so (the close button and Alt+F4 always close)
             e.Handled = true;
         }
         else if (e.Key == Key.Enter && SearchBox.IsKeyboardFocused)

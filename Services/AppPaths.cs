@@ -28,6 +28,7 @@ public static class AppPaths
     {
         public string? LayoutPath { get; set; }
         public bool ShowTileComment { get; set; } = true;
+        public bool MinimizeOnLaunch { get; set; }
     }
 
     private static SettingsData ReadSettings()
@@ -71,6 +72,18 @@ public static class AppPaths
         var data = ReadSettings();
         data.LayoutPath = path;
         WriteSettings(data);
+    }
+
+    /// <summary>Settings > when a program is started, minimize the start menu to the taskbar instead of closing it. Off by default.</summary>
+    public static bool MinimizeOnLaunch
+    {
+        get => ReadSettings().MinimizeOnLaunch;
+        set
+        {
+            var data = ReadSettings();
+            data.MinimizeOnLaunch = value;
+            WriteSettings(data);
+        }
     }
 
     /// <summary>Settings > show the shortcut's comment under the name in a tile's tooltip. On by default.</summary>

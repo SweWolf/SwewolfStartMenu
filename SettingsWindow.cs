@@ -14,6 +14,19 @@ public class SettingsWindow : Window
         ToolTip = "A tile's tooltip shows its name. With this on, the shortcut's comment follows after a blank line."
     };
 
+    private readonly CheckBox _minimize = new()
+    {
+        Content = new TextBlock
+        {
+            Text = "Minimize the start menu instead of closing it when a program is started",
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 340
+        },
+        IsChecked = AppPaths.MinimizeOnLaunch,
+        Margin = new Thickness(0, 10, 0, 0),
+        ToolTip = "The start menu stays in the taskbar, so it can be opened again from there. Esc minimizes it too. The close button (X) and Alt+F4 still close it. When this is off, it closes and has to be started again."
+    };
+
     public SettingsWindow()
     {
         Title = "Settings";
@@ -27,6 +40,7 @@ public class SettingsWindow : Window
         ok.Click += (_, _) =>
         {
             AppPaths.ShowTileComment = _showComment.IsChecked == true;
+            AppPaths.MinimizeOnLaunch = _minimize.IsChecked == true;
             DialogResult = true;
         };
 
@@ -42,6 +56,8 @@ public class SettingsWindow : Window
         var panel = new StackPanel { Margin = new Thickness(16), MinWidth = 320 };
         panel.Children.Add(new TextBlock { Text = "Tiles", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         panel.Children.Add(_showComment);
+        panel.Children.Add(new TextBlock { Text = "Starting programs", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
+        panel.Children.Add(_minimize);
         panel.Children.Add(buttons);
         Content = panel;
     }
