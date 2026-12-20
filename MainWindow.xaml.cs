@@ -61,7 +61,32 @@ public partial class MainWindow : Window
         ShowLayout(layout);
         if (problem != null) ShowMessage(problem, MessageBoxImage.Warning);
 
-        Loaded += (_, _) => Activate();
+        Loaded += (_, _) =>
+        {
+            Activate();
+            // The tiles have a place on the screen now, so the number of visible rows can be worked out.
+            Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
+        };
+    }
+
+    /// <summary>
+    /// Works out how many rows of tiles are visible and keeps tiles inside them, so none can be put (or left)
+    /// below the bottom of the screen where it could not be seen. Tiles that are too low move to a free place.
+    /// </summary>
+    private void UpdateMaxRows()
+    {
+        var panel = FindDescendant<TilePanel>(GroupsList);
+        double top = panel != null ? panel.TranslatePoint(new Point(0, 0), TilesScroll).Y : 36;
+        double cell = panel?.CellSize ?? 74;
+        // The scroll viewer's bottom padding, and room for its horizontal scroll bar.
+        double usable = TilesScroll.ActualHeight - top - TilesScroll.Padding.Bottom - 20;
+        int rows = Math.Max((int)Math.Floor(usable / cell), 4);
+        if (rows == TileGrid.MaxRows) return;
+
+        TileGrid.MaxRows = rows;
+        bool moved = false;
+        foreach (var group in _layout.Groups) moved |= TileGrid.Normalize(group);
+        if (moved) SaveLayout();
     }
 
     // ---------- The list of programs ----------
@@ -417,6 +442,7 @@ public partial class MainWindow : Window
         int row = (int)Math.Round((pos.Y - _grabOffset.Y) / panel.CellSize);
         col = Math.Clamp(col, 0, TileGrid.MaxColumns - tile.ColSpan);
         row = Math.Max(row, 0);
+        if (TileGrid.MaxRows > 0) row = Math.Min(row, Math.Max(TileGrid.MaxRows - tile.RowSpan, 0)); // not below the visible rows
 
         if (!TileGrid.Fits(group.Tiles, col, row, tile.ColSpan, tile.RowSpan, tile))
             (col, row) = TileGrid.NearestFree(group.Tiles, tile, col, row);

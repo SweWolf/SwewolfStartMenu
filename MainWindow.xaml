@@ -140,7 +140,7 @@
                               Click="AllAppsButton_Click"/>
                 <Button x:Name="LayoutButton" Content="Layout &#x25BE;" Style="{StaticResource BarButton}"
                         Click="LayoutButton_Click"/>
-                <Button Content="&#x2699;" FontFamily="Segoe UI Symbol" ToolTip="Settings" Style="{StaticResource BarButton}"
+                <Button Content="&#x2699;" FontFamily="Segoe UI Symbol" FontSize="22" Padding="12,0" ToolTip="Settings" Style="{StaticResource BarButton}"
                         Click="SettingsButton_Click"/>
                 <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource CloseBarButton}" Click="CloseButton_Click"/>
             </StackPanel>

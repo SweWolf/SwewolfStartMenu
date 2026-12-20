@@ -18,10 +18,17 @@ public static class TileGrid
     /// <summary>The furthest right a tile can go. A group grows to the right as tiles are placed further out.</summary>
     public const int MaxColumns = 40;
 
+    /// <summary>
+    /// How many rows are visible on the screen, so a tile can't be put where it can't be seen. The window sets it
+    /// once it knows its size. 0 means no limit (until then).
+    /// </summary>
+    public static int MaxRows { get; set; }
+
     /// <summary>True when a tile of this size fits at this place without touching another tile.</summary>
     public static bool Fits(IEnumerable<Tile> tiles, int col, int row, int colSpan, int rowSpan, Tile? ignore)
     {
         if (col < 0 || row < 0 || col + colSpan > MaxColumns) return false;
+        if (MaxRows > 0 && row + rowSpan > MaxRows) return false;
         foreach (var t in tiles)
         {
             if (t == ignore || t.Col < 0 || t.Row < 0) continue;
@@ -36,11 +43,25 @@ public static class TileGrid
     public static (int Col, int Row) FirstFree(IEnumerable<Tile> tiles, Tile tile)
     {
         var list = tiles.ToList();
-        int width = Math.Max(DefaultColumns, tile.ColSpan);
-        for (int row = 0; ; row++)
-            for (int col = 0; col + tile.ColSpan <= width; col++)
-                if (Fits(list, col, row, tile.ColSpan, tile.RowSpan, tile))
-                    return (col, row);
+        if (MaxRows <= 0)
+        {
+            int width = Math.Max(DefaultColumns, tile.ColSpan);
+            for (int row = 0; ; row++)
+                for (int col = 0; col + tile.ColSpan <= width; col++)
+                    if (Fits(list, col, row, tile.ColSpan, tile.RowSpan, tile))
+                        return (col, row);
+        }
+
+        // Only the visible rows can be used, so a full group grows to the right instead of downwards.
+        for (int width = Math.Max(DefaultColumns, tile.ColSpan); width <= MaxColumns; width++)
+            for (int row = 0; row + tile.RowSpan <= MaxRows; row++)
+                for (int col = 0; col + tile.ColSpan <= width; col++)
+                    if (Fits(list, col, row, tile.ColSpan, tile.RowSpan, tile))
+                        return (col, row);
+
+        // Not even room for that: put it below the others rather than lose it.
+        int lastRow = list.Where(t => t != tile && t.Row >= 0).Select(t => t.Row + t.RowSpan).DefaultIfEmpty(0).Max();
+        return (0, lastRow);
     }
 
     /// <summary>The free place closest to where the user wants the tile.</summary>
