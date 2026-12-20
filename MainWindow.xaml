@@ -117,9 +117,9 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <ToggleButton x:Name="AllAppsButton" Content="All apps" Style="{StaticResource BarToggle}"
                               Click="AllAppsButton_Click"/>
-                <Button x:Name="LayoutButton" Content="Layout â–¾" Style="{StaticResource BarButton}"
+                <Button x:Name="LayoutButton" Content="Layout &#x25BE;" Style="{StaticResource BarButton}"
                         Click="LayoutButton_Click"/>
-                <Button Content="âœ•" ToolTip="Close (Esc)" Style="{StaticResource BarButton}" Click="CloseButton_Click"/>
+                <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource BarButton}" Click="CloseButton_Click"/>
             </StackPanel>
         </Grid>
 
