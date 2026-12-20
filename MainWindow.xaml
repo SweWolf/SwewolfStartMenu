@@ -34,6 +34,27 @@
             </Setter>
         </Style>
 
+        <!-- Same as BarButton, but red when hovered (the usual close button look) -->
+        <Style x:Key="CloseBarButton" TargetType="ButtonBase" BasedOn="{StaticResource BarButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#FFE81123"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#FFF1707A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="BarToggle" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
             <Setter Property="Background" Value="#22FFFFFF"/>
@@ -119,7 +140,9 @@
                               Click="AllAppsButton_Click"/>
                 <Button x:Name="LayoutButton" Content="Layout &#x25BE;" Style="{StaticResource BarButton}"
                         Click="LayoutButton_Click"/>
-                <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource BarButton}" Click="CloseButton_Click"/>
+                <Button Content="&#x2699;" FontFamily="Segoe UI Symbol" ToolTip="Settings" Style="{StaticResource BarButton}"
+                        Click="SettingsButton_Click"/>
+                <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource CloseBarButton}" Click="CloseButton_Click"/>
             </StackPanel>
         </Grid>
 
@@ -182,11 +205,17 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border x:Name="tile" Margin="2" Background="{Binding Brush}" Cursor="Hand"
-                                                ToolTip="{Binding Name}"
                                                 MouseLeftButtonDown="Tile_MouseLeftButtonDown"
                                                 MouseLeftButtonUp="Tile_MouseLeftButtonUp"
                                                 MouseMove="Tile_MouseMove"
                                                 ContextMenuOpening="Tile_ContextMenuOpening">
+                                            <!-- Twice the normal tooltip size: the name, and the comment on the next line -->
+                                            <Border.ToolTip>
+                                                <ToolTip Padding="10,6">
+                                                    <TextBlock Text="{Binding ToolTipText}" FontSize="24"
+                                                               TextWrapping="Wrap" MaxWidth="700"/>
+                                                </ToolTip>
+                                            </Border.ToolTip>
                                             <Grid>
                                                 <Image Source="{Binding Icon}" Stretch="Uniform" Margin="12"
                                                        MaxWidth="64" MaxHeight="64"

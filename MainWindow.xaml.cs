@@ -684,6 +684,16 @@ public partial class MainWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new SettingsWindow { Owner = this };
+        if (window.ShowDialog() != true) return;
+
+        // The tooltips may show something different now.
+        foreach (var group in _layout.Groups)
+            foreach (var tile in group.Tiles) tile.RefreshToolTip();
+    }
+
     // A click on the empty background ends editing a group title.
     private void Background_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

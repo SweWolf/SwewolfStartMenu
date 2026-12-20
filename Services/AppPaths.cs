@@ -20,36 +20,61 @@ public static class AppPaths
     private class SettingsData
     {
         public string? LayoutPath { get; set; }
+        public bool ShowTileComment { get; set; } = true;
     }
 
-    public static string? LoadLayoutPath()
+    private static SettingsData ReadSettings()
     {
         try
         {
-            if (!File.Exists(SettingsFile)) return null;
-            var data = JsonSerializer.Deserialize<SettingsData>(
-                File.ReadAllText(SettingsFile),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            return data?.LayoutPath;
+            if (File.Exists(SettingsFile))
+            {
+                var data = JsonSerializer.Deserialize<SettingsData>(
+                    File.ReadAllText(SettingsFile),
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (data != null) return data;
+            }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            return null;
+            // An unreadable settings file means default settings.
         }
+        return new SettingsData();
     }
 
-    public static void SaveLayoutPath(string path)
+    private static void WriteSettings(SettingsData data)
     {
         try
         {
             Directory.CreateDirectory(DataFolder);
             File.WriteAllText(SettingsFile, JsonSerializer.Serialize(
-                new SettingsData { LayoutPath = path },
+                data,
                 new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Not being able to remember the last layout is not worth a message.
+            // Not being able to remember a setting is not worth a message.
+        }
+    }
+
+    public static string? LoadLayoutPath() => ReadSettings().LayoutPath;
+
+    public static void SaveLayoutPath(string path)
+    {
+        var data = ReadSettings();
+        data.LayoutPath = path;
+        WriteSettings(data);
+    }
+
+    /// <summary>Settings > show the shortcut's comment under the name in a tile's tooltip. On by default.</summary>
+    public static bool ShowTileComment
+    {
+        get => ReadSettings().ShowTileComment;
+        set
+        {
+            var data = ReadSettings();
+            data.ShowTileComment = value;
+            WriteSettings(data);
         }
     }
 }

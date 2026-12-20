@@ -23,7 +23,7 @@ public class Tile : INotifyPropertyChanged
     public string Name
     {
         get => _name;
-        set { _name = value; Raise(nameof(Name)); }
+        set { _name = value; Raise(nameof(Name)); Raise(nameof(ToolTipText)); }
     }
 
     /// <summary>The shortcut (.lnk), program, folder or shell:AppsFolder path to start.</summary>
@@ -88,6 +88,25 @@ public class Tile : INotifyPropertyChanged
             return DefaultBrush;
         }
     }
+
+    private string? _comment;
+
+    /// <summary>The name, and the shortcut's comment after a blank line when Settings asks for it and there is one that differs from the name.</summary>
+    [JsonIgnore]
+    public string ToolTipText
+    {
+        get
+        {
+            if (!AppPaths.ShowTileComment) return Name;
+            _comment ??= ShortcutInfo.Comment(Path);
+            // No comment, or one that only repeats the name: show just the name. Otherwise a blank line between.
+            bool same = string.Equals(_comment, Name.Trim(), StringComparison.OrdinalIgnoreCase);
+            return _comment.Length == 0 || same ? Name : Name + "\n\n" + _comment;
+        }
+    }
+
+    /// <summary>Call after the Settings window changed what the tooltip shows.</summary>
+    public void RefreshToolTip() => Raise(nameof(ToolTipText));
 
     [JsonIgnore]
     public ImageSource? Icon => ShellIcons.Get(Path, 128);
