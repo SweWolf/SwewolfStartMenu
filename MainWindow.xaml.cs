@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -26,7 +27,7 @@ public partial class MainWindow : Window
         ("Gray", "#CC4C5560")
     };
 
-    private readonly List<AppEntry> _apps;
+    private readonly ObservableCollection<AppEntry> _apps;
     private readonly ICollectionView _appsView;
     private StartLayout _layout = new();
 
@@ -47,16 +48,45 @@ public partial class MainWindow : Window
         Width = SystemParameters.PrimaryScreenWidth;
         Height = SystemParameters.PrimaryScreenHeight;
 
-        _apps = StartMenuScanner.Scan();
+        // The list of programs: the one from last time at once, and a fresh scan in the background (it takes a
+        // second or more, mostly the Store apps). The tiles do not need the list.
+        _apps = new ObservableCollection<AppEntry>(AppListCache.Load());
         AppsList.ItemsSource = _apps;
         _appsView = CollectionViewSource.GetDefaultView(_apps);
         _appsView.Filter = o => MatchesSearch((AppEntry)o);
+        StartBackgroundScan();
 
-        var layout = LayoutStore.LoadInitial(_apps, out string? problem);
+        var layout = LayoutStore.LoadInitial(
+            () => _apps.Count > 0 ? _apps.ToList() : StartMenuScanner.Scan(), out string? problem);
         ShowLayout(layout);
         if (problem != null) ShowMessage(problem, MessageBoxImage.Warning);
 
         Loaded += (_, _) => Activate();
+    }
+
+    // ---------- The list of programs ----------
+
+    private void StartBackgroundScan()
+    {
+        // The shell wants an STA thread. The result is saved for the next start, and shown if it differs.
+        var thread = new Thread(() =>
+        {
+            var found = StartMenuScanner.Scan();
+            AppListCache.Save(found);
+            Dispatcher.BeginInvoke(() => ApplyScan(found));
+        }) { IsBackground = true, Name = "App scan" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    private void ApplyScan(List<AppEntry> found)
+    {
+        bool same = found.Count == _apps.Count
+            && found.Zip(_apps).All(p => p.First.Name == p.Second.Name && p.First.Path == p.Second.Path);
+        if (same) return;
+
+        _apps.Clear();
+        foreach (var app in found) _apps.Add(app);
     }
 
     // ---------- Layout ----------

@@ -15,6 +15,13 @@ public static class AppPaths
 
     public static string LayoutsFolder { get; } = System.IO.Path.Combine(DataFolder, "Layouts");
 
+    /// <summary>%LocalAppData%\SweWolfSoftware\SwewolfStartMenu: things the app can make again by itself (caches).</summary>
+    public static string CacheFolder { get; } = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "SweWolfSoftware", "SwewolfStartMenu");
+
+    public static string IconCacheFolder { get; } = System.IO.Path.Combine(CacheFolder, "IconCache");
+
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
     private class SettingsData

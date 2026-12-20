@@ -109,7 +109,24 @@ public class Tile : INotifyPropertyChanged
     public void RefreshToolTip() => Raise(nameof(ToolTipText));
 
     [JsonIgnore]
-    public ImageSource? Icon => ShellIcons.Get(Path, 128);
+    public ImageSource? Icon
+    {
+        get
+        {
+            if (ShellIcons.TryGetLoaded(Path, 128, out var icon)) return icon;
+
+            // Not loaded yet: the tile is shown without its picture now, and the picture follows from a background thread.
+            if (!_iconRequested)
+            {
+                _iconRequested = true;
+                var dispatcher = System.Windows.Application.Current.Dispatcher;
+                ShellIcons.LoadInBackground(Path, 128, () => dispatcher.BeginInvoke(() => Raise(nameof(Icon))));
+            }
+            return null;
+        }
+    }
+
+    private bool _iconRequested;
 
     private static readonly Brush DefaultBrush = MakeDefaultBrush();
 

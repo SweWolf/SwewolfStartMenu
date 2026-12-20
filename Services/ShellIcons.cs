@@ -21,7 +21,113 @@ public static class ShellIcons
         return Cache.GetOrAdd((path, size), key => Load(key.Item1, key.Item2));
     }
 
+    /// <summary>The icon if it has been loaded already. True also for "this item has no icon" (icon is then null).</summary>
+    public static bool TryGetLoaded(string path, int size, out ImageSource? icon)
+    {
+        icon = null;
+        return !string.IsNullOrEmpty(path) && Cache.TryGetValue((path, size), out icon);
+    }
+
+    // ---------- Loading in the background ----------
+    // The shell wants its icons from a thread with the STA apartment model, so the workers are our own threads.
+
+    private static readonly System.Collections.Concurrent.BlockingCollection<Action> Queue = new();
+    private static int _workersStarted;
+
+    /// <summary>Loads the icon on a background thread and then calls <paramref name="done"/> (on that thread).</summary>
+    public static void LoadInBackground(string path, int size, Action done)
+    {
+        EnsureWorkers();
+        Queue.Add(() =>
+        {
+            try { Get(path, size); }
+            finally { done(); }
+        });
+    }
+
+    private static void EnsureWorkers()
+    {
+        if (Interlocked.Exchange(ref _workersStarted, 1) == 1) return;
+        for (int i = 0; i < 3; i++)
+        {
+            var thread = new Thread(() =>
+            {
+                foreach (var work in Queue.GetConsumingEnumerable()) work();
+            }) { IsBackground = true, Name = "Icon loader " + i };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
+    }
+
+    // ---------- Disk cache ----------
+    // Finished (trimmed) icons are kept as PNG files, so the next start does not have to ask the shell again.
+    // They are thrown away after a week, or when the file they belong to is newer than the cached picture.
+
+    private const int CacheVersion = 1;
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(7);
+
+    private static string CacheFile(string path, int size)
+    {
+        byte[] hash = System.Security.Cryptography.SHA1.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{CacheVersion}|{size}|{path.ToLowerInvariant()}"));
+        return System.IO.Path.Combine(AppPaths.IconCacheFolder, Convert.ToHexString(hash) + ".png");
+    }
+
+    private static ImageSource? ReadFromDiskCache(string path, int size)
+    {
+        try
+        {
+            string file = CacheFile(path, size);
+            if (!System.IO.File.Exists(file)) return null;
+            var written = System.IO.File.GetLastWriteTimeUtc(file);
+            if (DateTime.UtcNow - written > CacheLifetime) return null;
+            if (System.IO.File.Exists(path) && System.IO.File.GetLastWriteTimeUtc(path) > written) return null;
+
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad; // read it now, so the file is not kept open
+            image.UriSource = new Uri(file);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException
+                                       or ArgumentException or InvalidOperationException)
+        {
+            return null; // a broken cache file: ask the shell instead
+        }
+    }
+
+    private static void WriteToDiskCache(string path, int size, ImageSource icon)
+    {
+        try
+        {
+            if (icon is not BitmapSource bitmap) return;
+            System.IO.Directory.CreateDirectory(AppPaths.IconCacheFolder);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            string file = CacheFile(path, size);
+            string temp = file + "." + Environment.CurrentManagedThreadId + ".tmp";
+            using (var stream = System.IO.File.Create(temp)) encoder.Save(stream);
+            System.IO.File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // No cache then: only the next start is slower.
+        }
+    }
+
     private static ImageSource? Load(string path, int size)
+    {
+        var cached = ReadFromDiskCache(path, size);
+        if (cached != null) return cached;
+
+        var icon = LoadFromShell(path, size);
+        if (icon != null) WriteToDiskCache(path, size, icon);
+        return icon;
+    }
+
+    private static ImageSource? LoadFromShell(string path, int size)
     {
         IntPtr hbitmap = IntPtr.Zero;
         try

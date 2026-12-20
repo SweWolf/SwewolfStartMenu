@@ -19,7 +19,7 @@ public static class LayoutStore
     /// Loads the layout used last time. If it is missing or broken, falls back to the first
     /// layout in the folder, and as a last resort creates a default one from the Start Menu.
     /// </summary>
-    public static StartLayout LoadInitial(List<AppEntry> apps, out string? problem)
+    public static StartLayout LoadInitial(Func<List<AppEntry>> getApps, out string? problem)
     {
         problem = null;
         var candidates = new List<string>();
@@ -37,7 +37,7 @@ public static class LayoutStore
             }
         }
 
-        var layout = CreateDefault(apps);
+        var layout = CreateDefault(getApps()); // only now is the list of programs needed
         layout.SaveAs(UniquePath("Default"));
         return layout;
     }
