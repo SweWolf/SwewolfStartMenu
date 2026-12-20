@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         AppsList.ItemsSource = _apps;
         _appsView = CollectionViewSource.GetDefaultView(_apps);
         _appsView.Filter = o => MatchesSearch((AppEntry)o);
+        if (_appsView is ListCollectionView appsView) appsView.CustomSort = new SearchRankComparer(() => SearchBox.Text.Trim());
         StartBackgroundScan();
 
         var layout = LayoutStore.LoadInitial(
@@ -704,6 +705,39 @@ public partial class MainWindow : Window
     {
         string text = SearchBox.Text.Trim();
         return text.Length == 0 || app.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    /// <summary>
+    /// The order of the program list while searching: names that start with the typed text first, then names with a word that starts
+    /// with it, then the rest (the text is somewhere inside a word); each group alphabetical. With no text: alphabetical.
+    /// </summary>
+    private sealed class SearchRankComparer : System.Collections.IComparer
+    {
+        private readonly Func<string> _text;
+        public SearchRankComparer(Func<string> text) => _text = text;
+
+        public int Compare(object? x, object? y)
+        {
+            var a = (AppEntry)x!;
+            var b = (AppEntry)y!;
+            string text = _text();
+            int ra = Rank(a.Name, text), rb = Rank(b.Name, text);
+            if (ra != rb) return ra.CompareTo(rb);
+            return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+        }
+
+        private static int Rank(string name, string text)
+        {
+            if (text.Length == 0) return 0;
+            if (name.StartsWith(text, StringComparison.CurrentCultureIgnoreCase)) return 0;
+            int i = 0;
+            while ((i = name.IndexOf(text, i, StringComparison.CurrentCultureIgnoreCase)) >= 0)
+            {
+                if (i > 0 && !char.IsLetterOrDigit(name[i - 1])) return 1;   // a word starts here (after a space, dash, bracket ...)
+                i++;
+            }
+            return 2;
+        }
     }
 
     private void UpdateAllAppsVisibility()
