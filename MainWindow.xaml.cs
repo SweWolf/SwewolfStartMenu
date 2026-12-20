@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Activated += (_, _) => Topmost = true; // after the shortcut Properties window has been closed
 
         // Always full screen: the whole primary screen, over the taskbar.
         Left = 0;
@@ -247,24 +248,47 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Shows the program's file in Windows Explorer. For a shortcut, that is the file it points to.</summary>
-    private void OpenFileLocation(string path)
-    {
-        string target = path;
-        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
-        {
-            string? resolved = ShortcutTarget(path);
-            if (!string.IsNullOrEmpty(resolved) && (File.Exists(resolved) || Directory.Exists(resolved))) target = resolved;
-        }
+    private static bool IsShortcut(string path) => path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Shows a file or folder in Windows Explorer, selected.</summary>
+    private void ShowInExplorer(string path)
+    {
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             Close();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             ShowMessage($"The folder could not be opened:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Shows the file the shortcut points to. Tells the user if the target is gone.</summary>
+    private void OpenTargetLocation(string shortcutPath)
+    {
+        string? target = ShortcutTarget(shortcutPath);
+        if (string.IsNullOrEmpty(target) || !(File.Exists(target) || Directory.Exists(target)))
+        {
+            ShowMessage("The file this shortcut points to could not be found.", MessageBoxImage.Information);
+            return;
+        }
+        ShowInExplorer(target);
+    }
+
+    /// <summary>Opens the shortcut's Properties window (the Shortcut tab: target, arguments, start in, icon...).</summary>
+    private void EditShortcut(string shortcutPath)
+    {
+        try
+        {
+            // The menu is topmost and would cover the dialog; it becomes topmost again when it is activated.
+            Topmost = false;
+            Process.Start(new ProcessStartInfo(shortcutPath) { UseShellExecute = true, Verb = "properties" });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Topmost = true;
+            ShowMessage($"The shortcut could not be opened for editing:\n{ex.Message}", MessageBoxImage.Warning);
         }
     }
 
@@ -290,7 +314,16 @@ public partial class MainWindow : Window
         AddItem(menu, "Open", (_, _) => Launch(path));
         if (IsStoreApp(path)) return; // Store apps have neither an administrator mode nor a file location
         AddItem(menu, "Run as administrator", (_, _) => Launch(path, asAdmin: true));
-        AddItem(menu, "Open file location", (_, _) => OpenFileLocation(path));
+        if (IsShortcut(path))
+        {
+            AddItem(menu, "Open shortcut location", (_, _) => ShowInExplorer(path));
+            AddItem(menu, "Open target file location", (_, _) => OpenTargetLocation(path));
+            AddItem(menu, "Edit shortcut", (_, _) => EditShortcut(path));
+        }
+        else
+        {
+            AddItem(menu, "Open file location", (_, _) => ShowInExplorer(path));
+        }
     }
 
     private void ShowMessage(string text, MessageBoxImage icon) =>
