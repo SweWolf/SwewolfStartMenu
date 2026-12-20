@@ -11,7 +11,7 @@ namespace SwewolfStartMenu.Controls;
 /// </summary>
 public class TilePanel : Panel
 {
-    private const int SpareRows = 2;
+    public const int SpareRows = 1;
     private const int MaxColumns = 40; // keep equal to TileGrid.MaxColumns
     private const int MinRows = 2;
 
