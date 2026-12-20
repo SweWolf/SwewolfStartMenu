@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -15,6 +15,11 @@
     <Copyright>SweWolf Software</Copyright>
     <Authors>SweWolf</Authors>
     <Description>A full-screen tile start menu</Description>
+    <ApplicationIcon>Assets\Windows10StartScreen.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Windows10StartScreen.ico" />
+  </ItemGroup>
 
 </Project>
