@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     private readonly ICollectionView _appsView;
     private StartLayout _layout = new();
     private Tile? _folder; // the folder whose screen is shown; null on the main screen
-    private readonly Stack<Tile> _parents = new(); // the folders around it (only Chrome's bookmarks have folders in folders)
+    private readonly Stack<Tile> _parents = new(); // the folders around it (only browser bookmarks have folders in folders)
 
     // Drag and drop of tiles
     private Tile? _pressedTile;
@@ -283,10 +283,10 @@ public partial class MainWindow : Window
 
     private void OpenBookmarks(string path)
     {
-        try { ShowLayout(ChromeBookmarks.Load(path, TileGrid.MaxRows > 0 ? TileGrid.MaxRows : 12)); }
+        try { ShowLayout(BrowserBookmarks.Load(path, TileGrid.MaxRows > 0 ? TileGrid.MaxRows : 12)); }
         catch (InvalidDataException ex)
         {
-            ShowMessage($"Chrome's bookmarks could not be read:\n{ex.Message}", MessageBoxImage.Warning);
+            ShowMessage($"The bookmarks could not be read:\n{ex.Message}", MessageBoxImage.Warning);
         }
     }
 
@@ -333,7 +333,7 @@ public partial class MainWindow : Window
             item.Click += (_, _) => OpenLayoutFile(path);
             menu.Items.Add(item);
         }
-        foreach (var (path, name) in ChromeBookmarks.Profiles())
+        foreach (var (path, name) in BrowserBookmarks.Profiles())
         {
             var item = new MenuItem
             {
@@ -524,7 +524,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            ChromeBookmarks.Open(url, _layout.FilePath);
+            BrowserBookmarks.Open(url, _layout.FilePath);
             LeaveMenu();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)

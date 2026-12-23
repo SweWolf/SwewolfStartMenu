@@ -6,11 +6,11 @@ using System.Windows.Media.Imaging;
 namespace SwewolfStartMenu.Services;
 
 /// <summary>
-/// The site icons Chrome has stored for a profile (its "Favicons" file, an SQLite database). Chrome keeps that file
+/// The site icons a Chromium browser has stored for a profile (its "Favicons" file, an SQLite database). The browser keeps that file
 /// locked while it runs, so a temporary copy is read and then deleted; the original is never opened for writing.
 /// Uses the SQLite that is part of Windows (winsqlite3.dll). Without icons, or if anything fails, there are just none.
 /// </summary>
-public sealed class ChromeFavicons : IDisposable
+public sealed class BrowserFavicons : IDisposable
 {
     private readonly string _copy = Path.Combine(AppPaths.CacheFolder, "Favicons.tmp");
     private IntPtr _db;
@@ -20,7 +20,7 @@ public sealed class ChromeFavicons : IDisposable
     private readonly Dictionary<string, (long Id, long Width)> _sites = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<long, ImageSource?> _images = new();
 
-    public ChromeFavicons(string profileFolder)
+    public BrowserFavicons(string profileFolder)
     {
         try
         {
@@ -30,7 +30,7 @@ public sealed class ChromeFavicons : IDisposable
             Copy(source, _copy);
             if (File.Exists(source + "-journal")) Copy(source + "-journal", _copy + "-journal");
 
-            const int readWrite = 2; // on the copy only: SQLite may have to finish a write Chrome was in the middle of
+            const int readWrite = 2; // on the copy only: SQLite may have to finish a write the browser was in the middle of
             if (sqlite3_open_v2(Utf8(_copy), out _db, readWrite, IntPtr.Zero) != 0) return;
             ReadMappings();
         }

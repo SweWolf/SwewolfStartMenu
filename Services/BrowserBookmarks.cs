@@ -9,45 +9,62 @@ using SwewolfStartMenu.Models;
 namespace SwewolfStartMenu.Services;
 
 /// <summary>
-/// Google Chrome's bookmarks as a layout: its folders first, then its bookmarks, in Chrome's order.
-/// The bookmark files are only ever read; the layout made here is never saved.
+/// The bookmarks of a Chromium browser (Google Chrome, Brave) as a layout: its folders first, then its bookmarks,
+/// in the browser's order. The bookmark files are only ever read; the layout made here is never saved.
 /// </summary>
-public static class ChromeBookmarks
+public static class BrowserBookmarks
 {
-    /// <summary>Stands in for a layout's file path: "chrome:" and the profile's folder name.</summary>
-    public const string PathPrefix = "chrome:";
+    /// <summary>A supported browser. Key starts the stand-in for a layout's file path: "chrome:Default".</summary>
+    private sealed record Browser(string Key, string Name, string UserData, string Exe);
 
-    private static string UserData { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Google", "Chrome", "User Data");
+    private static readonly Browser[] Browsers =
+    {
+        new("chrome", "Chrome", Local("Google", "Chrome", "User Data"), "chrome.exe"),
+        new("brave", "Brave", Local("BraveSoftware", "Brave-Browser", "User Data"), "brave.exe")
+    };
 
-    /// <summary>The Chrome profiles that have bookmarks, with the name to show in the Layout menu.</summary>
-    public static List<(string Path, string Name)> Profiles()
+    private static string Local(params string[] parts) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.Combine(parts));
+
+    /// <summary>The browser and the profile folder that a path such as "brave:Profile 1" stands for, or null.</summary>
+    private static (Browser Browser, string Profile)? Parse(string layoutPath)
+    {
+        int colon = layoutPath.IndexOf(':');
+        var browser = colon < 0 ? null : Browsers.FirstOrDefault(b => b.Key == layoutPath[..colon]);
+        return browser == null ? null : (browser, layoutPath[(colon + 1)..]);
+    }
+
+    /// <summary>The browser profiles that have bookmarks, with the name to show in the Layout menu.</summary>
+    public static List<(string Path, string Name)> Profiles() => Browsers.SelectMany(Profiles).ToList();
+
+    private static List<(string Path, string Name)> Profiles(Browser browser)
     {
         var found = new List<(string Dir, string Name)>();
         try
         {
-            using var state = ReadJson(Path.Combine(UserData, "Local State"));
+            using var state = ReadJson(Path.Combine(browser.UserData, "Local State"));
             foreach (var profile in state.RootElement.GetProperty("profile").GetProperty("info_cache").EnumerateObject())
             {
-                if (HasBookmarks(profile.Name))
+                if (HasBookmarks(browser, profile.Name))
                     found.Add((profile.Name, profile.Value.TryGetProperty("name", out var n) ? n.GetString() ?? profile.Name : profile.Name));
             }
         }
         catch (Exception ex) when (IsReadError(ex))
         {
-            // No Chrome, or a file that can't be read: there is nothing to offer.
+            // The browser is not installed, or a file can't be read: there is nothing to offer.
         }
 
+        string title = browser.Name + " bookmarks";
         return found
-            .Select(p => (PathPrefix + p.Dir, found.Count == 1 ? "Chrome bookmarks" : $"Chrome bookmarks ({p.Name})"))
+            .Select(p => (browser.Key + ":" + p.Dir, found.Count == 1 ? title : $"{title} ({p.Name})"))
             .ToList();
     }
 
-    private static bool HasBookmarks(string profile)
+    private static bool HasBookmarks(Browser browser, string profile)
     {
         try
         {
-            using var file = ReadJson(Path.Combine(UserData, profile, "Bookmarks"));
+            using var file = ReadJson(Path.Combine(browser.UserData, profile, "Bookmarks"));
             return file.RootElement.GetProperty("roots").EnumerateObject().Any(r =>
                 r.Value.ValueKind == JsonValueKind.Object && r.Value.TryGetProperty("children", out var c) && c.GetArrayLength() > 0);
         }
@@ -61,15 +78,15 @@ public static class ChromeBookmarks
     /// <exception cref="InvalidDataException">The bookmark file is missing or can't be read.</exception>
     public static StartLayout Load(string layoutPath, int cellRows)
     {
-        string profile = layoutPath[PathPrefix.Length..];
+        var (browser, profile) = Parse(layoutPath) ?? throw new InvalidDataException("Unknown browser.");
         try
         {
-            using var file = ReadJson(Path.Combine(UserData, profile, "Bookmarks"));
+            using var file = ReadJson(Path.Combine(browser.UserData, profile, "Bookmarks"));
             var roots = file.RootElement.GetProperty("roots");
 
-            // The top screen holds Chrome's collections as folders, the bookmarks bar first.
+            // The top screen holds the browser's collections as folders, the bookmarks bar first.
             var folders = new List<Tile>();
-            using var icons = new ChromeFavicons(Path.Combine(UserData, profile));
+            using var icons = new BrowserFavicons(Path.Combine(browser.UserData, profile));
             foreach (var (key, name) in new[] { ("bookmark_bar", "Bookmarks bar"), ("other", "Other bookmarks"), ("synced", "Mobile bookmarks") })
             {
                 if (roots.TryGetProperty(key, out var root) && root.TryGetProperty("children", out var c) && c.GetArrayLength() > 0)
@@ -78,7 +95,7 @@ public static class ChromeBookmarks
 
             return new StartLayout
             {
-                Name = Profiles().FirstOrDefault(p => p.Path == layoutPath).Name ?? "Chrome bookmarks",
+                Name = Profiles().FirstOrDefault(p => p.Path == layoutPath).Name ?? browser.Name + " bookmarks",
                 FilePath = layoutPath,
                 IsReadOnly = true,
                 Groups = Arrange(folders, new List<Tile>(), cellRows)
@@ -93,14 +110,14 @@ public static class ChromeBookmarks
     private static bool IsReadError(Exception ex) =>
         ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException;
 
-    // Opened so that Chrome can go on writing (or replacing) the file meanwhile.
+    // Opened so that the browser can go on writing (or replacing) the file meanwhile.
     private static JsonDocument ReadJson(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 256 });
     }
 
-    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows, ChromeFavicons icons)
+    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows, BrowserFavicons icons)
     {
         if (!folder.TryGetProperty("children", out var children)) return;
         foreach (var child in children.EnumerateArray())
@@ -115,7 +132,7 @@ public static class ChromeBookmarks
             string url = child.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "";
             if (!CanOpen(url)) continue; // a "javascript:" bookmarklet only works inside a page
             if (name.Length == 0) name = Site(url);
-            // The site's own icon when Chrome has one. They are small, so they are shown near their real size.
+            // The site's own icon when the browser has one. They are small, so they are shown near their real size.
             var tile = icons.Find(url) is var (image, width)
                 ? new Tile { Name = name, Url = url, FixedIcon = image, IconSize = width >= 32 ? 32 : 24 }
                 : new Tile { Name = name, Url = url, FixedIcon = LetterIcon(url, name), IconSize = 40 };
@@ -123,7 +140,7 @@ public static class ChromeBookmarks
         }
     }
 
-    private static Tile Folder(string name, JsonElement element, int cellRows, ChromeFavicons icons)
+    private static Tile Folder(string name, JsonElement element, int cellRows, BrowserFavicons icons)
     {
         var folders = new List<Tile>();
         var bookmarks = new List<Tile>();
@@ -165,15 +182,15 @@ public static class ChromeBookmarks
     private static bool CanOpen(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "file" or "chrome";
 
-    /// <summary>Opens the address in Chrome, in the profile the bookmark came from.</summary>
+    /// <summary>Opens the address in the browser and profile the bookmark came from.</summary>
     public static void Open(string url, string layoutPath)
     {
-        if (!CanOpen(url)) return;
-        string? chrome = FindChrome();
-        if (chrome != null)
+        if (!CanOpen(url) || Parse(layoutPath) is not var (browser, profile)) return;
+        string? exe = FindExe(browser.Exe);
+        if (exe != null)
         {
-            var info = new ProcessStartInfo(chrome) { UseShellExecute = false };
-            info.ArgumentList.Add("--profile-directory=" + layoutPath[PathPrefix.Length..]);
+            var info = new ProcessStartInfo(exe) { UseShellExecute = false };
+            info.ArgumentList.Add("--profile-directory=" + profile);
             info.ArgumentList.Add(url);
             Process.Start(info);
         }
@@ -183,9 +200,9 @@ public static class ChromeBookmarks
         }
     }
 
-    private static string? FindChrome()
+    private static string? FindExe(string exe)
     {
-        const string key = @"Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe";
+        string key = @"Software\Microsoft\Windows\CurrentVersion\App Paths\" + exe;
         foreach (var hive in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
         {
             using var k = hive.OpenSubKey(key);
@@ -195,7 +212,7 @@ public static class ChromeBookmarks
     }
 
     // ---------- The pictures ----------
-    // For a site Chrome has no icon for: the first letter of the site's name, in a color that goes with the site.
+    // For a site the browser has no icon for: the first letter of the site's name, in a color that goes with the site.
 
     private static string Site(string url)
     {
