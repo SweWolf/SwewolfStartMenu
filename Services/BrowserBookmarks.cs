@@ -9,18 +9,23 @@ using SwewolfStartMenu.Models;
 namespace SwewolfStartMenu.Services;
 
 /// <summary>
-/// The bookmarks of a Chromium browser (Google Chrome, Brave) as a layout: its folders first, then its bookmarks,
+/// The bookmarks of a Chromium browser (Google Chrome, Brave, Microsoft Edge) as a layout: its folders first, then its bookmarks,
 /// in the browser's order. The bookmark files are only ever read; the layout made here is never saved.
 /// </summary>
 public static class BrowserBookmarks
 {
     /// <summary>A supported browser. Key starts the stand-in for a layout's file path: "chrome:Default".</summary>
-    private sealed record Browser(string Key, string Name, string UserData, string Exe);
+    private sealed record Browser(string Key, string Name, string UserData, string Exe)
+    {
+        /// <summary>What the browser itself calls them: Edge says favorites.</summary>
+        public string Items { get; init; } = "Bookmarks";
+    }
 
     private static readonly Browser[] Browsers =
     {
         new("chrome", "Chrome", Local("Google", "Chrome", "User Data"), "chrome.exe"),
-        new("brave", "Brave", Local("BraveSoftware", "Brave-Browser", "User Data"), "brave.exe")
+        new("brave", "Brave", Local("BraveSoftware", "Brave-Browser", "User Data"), "brave.exe"),
+        new("edge", "Edge", Local("Microsoft", "Edge", "User Data"), "msedge.exe") { Items = "Favorites" }
     };
 
     private static string Local(params string[] parts) => Path.Combine(
@@ -34,12 +39,14 @@ public static class BrowserBookmarks
         return browser == null ? null : (browser, layoutPath[(colon + 1)..]);
     }
 
-    /// <summary>The browser profiles that have bookmarks, with the name to show in the Layout menu.</summary>
+    /// <summary>The profiles of installed browsers that have at least one bookmark, with the name to show in the Layout menu.</summary>
     public static List<(string Path, string Name)> Profiles() => Browsers.SelectMany(Profiles).ToList();
 
     private static List<(string Path, string Name)> Profiles(Browser browser)
     {
         var found = new List<(string Dir, string Name)>();
+        if (FindExe(browser.Exe) == null) return new(); // uninstalled browsers can leave their files behind
+
         try
         {
             using var state = ReadJson(Path.Combine(browser.UserData, "Local State"));
@@ -54,7 +61,7 @@ public static class BrowserBookmarks
             // The browser is not installed, or a file can't be read: there is nothing to offer.
         }
 
-        string title = browser.Name + " bookmarks";
+        string title = $"{browser.Name} {browser.Items.ToLowerInvariant()}";
         return found
             .Select(p => (browser.Key + ":" + p.Dir, found.Count == 1 ? title : $"{title} ({p.Name})"))
             .ToList();
@@ -87,18 +94,23 @@ public static class BrowserBookmarks
             // The top screen holds the browser's collections as folders, the bookmarks bar first.
             var folders = new List<Tile>();
             using var icons = new BrowserFavicons(Path.Combine(browser.UserData, profile));
-            foreach (var (key, name) in new[] { ("bookmark_bar", "Bookmarks bar"), ("other", "Other bookmarks"), ("synced", "Mobile bookmarks") })
+            foreach (var (key, name) in new[]
+                     {
+                         ("bookmark_bar", $"{browser.Items} bar"),
+                         ("other", $"Other {browser.Items.ToLowerInvariant()}"),
+                         ("synced", $"Mobile {browser.Items.ToLowerInvariant()}")
+                     })
             {
                 if (roots.TryGetProperty(key, out var root) && root.TryGetProperty("children", out var c) && c.GetArrayLength() > 0)
-                    folders.Add(Folder(name, root, cellRows, icons));
+                    folders.Add(Folder(name, root, cellRows, icons, browser.Items));
             }
 
             return new StartLayout
             {
-                Name = Profiles().FirstOrDefault(p => p.Path == layoutPath).Name ?? browser.Name + " bookmarks",
+                Name = Profiles().FirstOrDefault(p => p.Path == layoutPath).Name ?? $"{browser.Name} {browser.Items.ToLowerInvariant()}",
                 FilePath = layoutPath,
                 IsReadOnly = true,
-                Groups = Arrange(folders, new List<Tile>(), cellRows)
+                Groups = Arrange(folders, new List<Tile>(), cellRows, browser.Items)
             };
         }
         catch (Exception ex) when (IsReadError(ex))
@@ -117,7 +129,7 @@ public static class BrowserBookmarks
         return JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 256 });
     }
 
-    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows, BrowserFavicons icons)
+    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows, BrowserFavicons icons, string title)
     {
         if (!folder.TryGetProperty("children", out var children)) return;
         foreach (var child in children.EnumerateArray())
@@ -125,7 +137,7 @@ public static class BrowserBookmarks
             string name = child.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             if (child.TryGetProperty("type", out var type) && type.GetString() == "folder")
             {
-                folders.Add(Folder(name, child, cellRows, icons));
+                folders.Add(Folder(name, child, cellRows, icons, title));
                 continue;
             }
 
@@ -140,21 +152,21 @@ public static class BrowserBookmarks
         }
     }
 
-    private static Tile Folder(string name, JsonElement element, int cellRows, BrowserFavicons icons)
+    private static Tile Folder(string name, JsonElement element, int cellRows, BrowserFavicons icons, string title)
     {
         var folders = new List<Tile>();
         var bookmarks = new List<Tile>();
-        Read(element, folders, bookmarks, cellRows, icons);
-        return new Tile { Name = name, Folder = Arrange(folders, bookmarks, cellRows) };
+        Read(element, folders, bookmarks, cellRows, icons, title);
+        return new Tile { Name = name, Folder = Arrange(folders, bookmarks, cellRows, title) };
     }
 
     // ---------- Placing the tiles ----------
 
-    private static ObservableCollection<TileGroup> Arrange(List<Tile> folders, List<Tile> bookmarks, int cellRows)
+    private static ObservableCollection<TileGroup> Arrange(List<Tile> folders, List<Tile> bookmarks, int cellRows, string title)
     {
         var groups = new ObservableCollection<TileGroup>();
         AddGroups(groups, "Folders", folders, cellRows);
-        AddGroups(groups, "Bookmarks", bookmarks, cellRows);
+        AddGroups(groups, title, bookmarks, cellRows);
         return groups;
     }
 
