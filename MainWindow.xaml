@@ -151,7 +151,7 @@
 
         <!-- Tiles -->
         <ScrollViewer Grid.Row="1" x:Name="TilesScroll" HorizontalScrollBarVisibility="Auto"
-                      VerticalScrollBarVisibility="Disabled" Padding="40,0,40,24"
+                      VerticalScrollBarVisibility="Disabled" Padding="40,0,40,8"
                       PreviewMouseWheel="TilesScroll_PreviewMouseWheel">
             <ItemsControl x:Name="GroupsList">
                 <ItemsControl.ItemsPanel>

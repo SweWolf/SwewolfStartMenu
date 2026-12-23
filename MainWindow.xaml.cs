@@ -115,8 +115,8 @@ public partial class MainWindow : Window
         var panel = FindDescendant<TilePanel>(GroupsList);
         double top = panel != null ? panel.TranslatePoint(new Point(0, 0), TilesScroll).Y : 36;
         double cell = panel?.CellSize ?? 74;
-        // The scroll viewer's bottom padding, and room for its horizontal scroll bar.
-        double usable = TilesScroll.ActualHeight - top - TilesScroll.Padding.Bottom - 20;
+        // The scroll viewer's bottom padding (small, or a row that fits would be lost), and its horizontal scroll bar.
+        double usable = TilesScroll.ActualHeight - top - TilesScroll.Padding.Bottom - SystemParameters.HorizontalScrollBarHeight;
         int rows = Math.Max((int)Math.Floor(usable / cell), 4);
         if (rows == TileGrid.MaxRows) return;
 
