@@ -34,6 +34,14 @@ public class SettingsWindow : Window
         ToolTip = "The start menu leaves the Windows taskbar visible and usable. When you switch to another program, the menu closes, or minimizes if that setting is on."
     };
 
+    private readonly CheckBox _hideTopBar = new()
+    {
+        Content = "Hide the top bar until the mouse is over it",
+        IsChecked = AppPaths.HideTopBar,
+        Margin = new Thickness(0, 10, 0, 0),
+        ToolTip = "The search box and the buttons above the tiles are invisible until you point at them. They also show while you search or All apps is open. Not recommended for touch screens."
+    };
+
     public SettingsWindow()
     {
         Title = "Settings";
@@ -49,6 +57,7 @@ public class SettingsWindow : Window
             AppPaths.ShowTileComment = _showComment.IsChecked == true;
             AppPaths.MinimizeOnLaunch = _minimize.IsChecked == true;
             AppPaths.ShowTaskbar = _showTaskbar.IsChecked == true;
+            AppPaths.HideTopBar = _hideTopBar.IsChecked == true;
             DialogResult = true;
         };
 
@@ -68,6 +77,7 @@ public class SettingsWindow : Window
         panel.Children.Add(_minimize);
         panel.Children.Add(new TextBlock { Text = "Screen", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 8) });
         panel.Children.Add(_showTaskbar);
+        panel.Children.Add(_hideTopBar);
         panel.Children.Add(buttons);
         Content = panel;
     }

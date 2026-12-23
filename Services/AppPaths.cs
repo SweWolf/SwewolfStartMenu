@@ -30,6 +30,7 @@ public static class AppPaths
         public bool ShowTileComment { get; set; } = true;
         public bool MinimizeOnLaunch { get; set; }
         public bool ShowTaskbar { get; set; }
+        public bool HideTopBar { get; set; }
     }
 
     private static SettingsData ReadSettings()
@@ -95,6 +96,18 @@ public static class AppPaths
         {
             var data = ReadSettings();
             data.ShowTaskbar = value;
+            WriteSettings(data);
+        }
+    }
+
+    /// <summary>Settings > show the search box and the buttons only while the mouse is over them. Off by default.</summary>
+    public static bool HideTopBar
+    {
+        get => ReadSettings().HideTopBar;
+        set
+        {
+            var data = ReadSettings();
+            data.HideTopBar = value;
             WriteSettings(data);
         }
     }

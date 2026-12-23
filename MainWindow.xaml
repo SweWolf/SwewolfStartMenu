@@ -105,8 +105,10 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Top bar -->
-        <Grid Grid.Row="0" Margin="40,28,40,16">
+        <!-- Top bar. The transparent border makes the whole strip react to the mouse, also when the bar is hidden. -->
+        <Border Grid.Row="0" x:Name="TopBarArea" Background="Transparent" Padding="40,28,40,16"
+                MouseEnter="TopBar_Changed" MouseLeave="TopBar_Changed" IsKeyboardFocusWithinChanged="TopBar_FocusChanged">
+        <Grid x:Name="TopBar">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -145,6 +147,7 @@
                 <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource CloseBarButton}" Click="CloseButton_Click"/>
             </StackPanel>
         </Grid>
+        </Border>
 
         <!-- Tiles -->
         <ScrollViewer Grid.Row="1" x:Name="TilesScroll" HorizontalScrollBarVisibility="Auto"

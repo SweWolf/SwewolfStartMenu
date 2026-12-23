@@ -36,6 +36,8 @@ public partial class MainWindow : Window
     private Point _pressPoint;
     private bool _dragged;
     private bool _closing;
+    private bool _hideTopBar = AppPaths.HideTopBar;
+    private ContextMenu? _layoutButtonMenu; // open below the Layout button
     private bool _propertiesOpen; // the shortcut Properties window may belong to another program
     private Point _grabOffset;
 
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
         ShowInTaskbar = AppPaths.MinimizeOnLaunch; // a button in the taskbar is needed to open it again after minimizing
 
         FillScreen();
+        UpdateTopBar();
 
         // The list of programs: the one from last time at once, and a fresh scan in the background (it takes a
         // second or more, mostly the Store apps). The tiles do not need the list.
@@ -178,7 +181,14 @@ public partial class MainWindow : Window
         var menu = BuildLayoutMenu();
         menu.PlacementTarget = LayoutButton;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Closed += (_, _) =>
+        {
+            _layoutButtonMenu = null;
+            UpdateTopBar();
+        };
+        _layoutButtonMenu = menu;
         menu.IsOpen = true;
+        UpdateTopBar();
     }
 
     /// <summary>The menu of the Layout button. Also used by the right-click menu on the empty background.</summary>
@@ -781,6 +791,25 @@ public partial class MainWindow : Window
         AllAppsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         // Hide the tiles behind the list, or they show through it.
         TilesScroll.Visibility = show ? Visibility.Hidden : Visibility.Visible;
+        UpdateTopBar();
+    }
+
+    private void TopBar_Changed(object sender, MouseEventArgs e) => UpdateTopBar();
+
+    private void TopBar_FocusChanged(object sender, DependencyPropertyChangedEventArgs e) => UpdateTopBar();
+
+    /// <summary>
+    /// With "Hide the top bar" on, the bar is only visible while it is in use: the mouse is over it, something is
+    /// being searched for, All apps or the Layout menu is open, or a button has been reached with the keyboard.
+    /// It keeps its room, so the tiles don't move.
+    /// </summary>
+    private void UpdateTopBar()
+    {
+        bool show = !_hideTopBar || TopBarArea.IsMouseOver || SearchBox.Text.Length > 0 ||
+                    AllAppsButton.IsChecked == true || _layoutButtonMenu != null ||
+                    (TopBarArea.IsKeyboardFocusWithin && Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase &&
+                     InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+        TopBar.Opacity = show ? 1 : 0;
     }
 
     private void AllAppsButton_Click(object sender, RoutedEventArgs e) => UpdateAllAppsVisibility();
@@ -837,6 +866,8 @@ public partial class MainWindow : Window
         if (window.ShowDialog() != true) return;
 
         ShowInTaskbar = AppPaths.MinimizeOnLaunch;
+        _hideTopBar = AppPaths.HideTopBar;
+        UpdateTopBar();
         FillScreen();
         Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded); // the number of visible rows may differ
 
