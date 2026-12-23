@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly ICollectionView _appsView;
     private StartLayout _layout = new();
     private Tile? _folder; // the folder whose screen is shown; null on the main screen
+    private readonly Stack<Tile> _parents = new(); // the folders around it (only Chrome's bookmarks have folders in folders)
 
     // Drag and drop of tiles
     private Tile? _pressedTile;
@@ -67,6 +68,9 @@ public partial class MainWindow : Window
         if (_appsView is ListCollectionView appsView) appsView.CustomSort = new SearchRankComparer(() => SearchBox.Text.Trim());
         StartBackgroundScan();
 
+        string? last = AppPaths.LoadLayoutPath(); // ShowLayout below overwrites it
+        bool bookmarks = last?.StartsWith(ChromeBookmarks.PathPrefix) == true;
+
         var layout = LayoutStore.LoadInitial(
             () => _apps.Count > 0 ? _apps.ToList() : StartMenuScanner.Scan(), out string? problem);
         ShowLayout(layout);
@@ -76,7 +80,11 @@ public partial class MainWindow : Window
         {
             Activate();
             // The tiles have a place on the screen now, so the number of visible rows can be worked out.
-            Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateMaxRows();
+                if (bookmarks) OpenBookmarks(last!); // last time's view; it is laid out for the number of rows
+            }, DispatcherPriority.Loaded);
         };
     }
 
@@ -122,6 +130,11 @@ public partial class MainWindow : Window
         if (rows == TileGrid.MaxRows) return;
 
         TileGrid.MaxRows = rows;
+        if (_layout.IsReadOnly)
+        {
+            OpenBookmarks(_layout.FilePath); // made to fit the screen, so made again
+            return;
+        }
         bool moved = false;
         foreach (var group in AllGroups()) moved |= TileGrid.Normalize(group);
         if (moved) SaveLayout();
@@ -182,6 +195,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a folder's screen, or the main screen (null).</summary>
     private void ShowScreen(Tile? folder)
     {
+        if (folder == null) _parents.Clear();
         _folder = folder;
         GroupsList.ItemsSource = CurrentGroups;
         LayoutNameText.Text = folder?.Name ?? _layout.Name;
@@ -198,12 +212,15 @@ public partial class MainWindow : Window
         SearchBox.Clear();
         AllAppsButton.IsChecked = false;
         UpdateAllAppsVisibility();
+        if (_folder != null) _parents.Push(_folder);
         ShowScreen(folder);
     }
 
+    private void GoBack() => ShowScreen(_parents.Count > 0 ? _parents.Pop() : null);
+
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {
-        ShowScreen(null);
+        GoBack();
         SearchBox.Focus();
     }
 
@@ -271,8 +288,18 @@ public partial class MainWindow : Window
         SaveLayout();
     }
 
+    private void OpenBookmarks(string path)
+    {
+        try { ShowLayout(ChromeBookmarks.Load(path, TileGrid.MaxRows > 0 ? TileGrid.MaxRows : 12)); }
+        catch (InvalidDataException ex)
+        {
+            ShowMessage($"Chrome's bookmarks could not be read:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
     private void SaveLayout()
     {
+        if (_layout.IsReadOnly) return;
         try { _layout.Save(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -313,12 +340,23 @@ public partial class MainWindow : Window
             item.Click += (_, _) => OpenLayoutFile(path);
             menu.Items.Add(item);
         }
+        foreach (var (path, name) in ChromeBookmarks.Profiles())
+        {
+            var item = new MenuItem
+            {
+                Header = name.Replace("_", "__"),
+                IsCheckable = true,
+                IsChecked = string.Equals(path, _layout.FilePath, StringComparison.OrdinalIgnoreCase)
+            };
+            item.Click += (_, _) => OpenBookmarks(path);
+            menu.Items.Add(item);
+        }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
-        AddItem(menu, "New group", (_, _) => AddGroup());
-        menu.Items.Add(new Separator());
+        if (!_layout.IsReadOnly) AddItem(menu, "New group", (_, _) => AddGroup());
+        if (!_layout.IsReadOnly) menu.Items.Add(new Separator());
         AddItem(menu, "New layout...", (_, _) => NewLayout());
-        AddItem(menu, "Save layout as...", (_, _) => SaveLayoutAs());
+        if (!_layout.IsReadOnly) AddItem(menu, "Save layout as...", (_, _) => SaveLayoutAs());
         AddItem(menu, "Open layout file...", (_, _) => OpenLayoutDialog());
         AddItem(menu, "Open layouts folder", (_, _) => OpenLayoutsFolder());
 
@@ -329,7 +367,7 @@ public partial class MainWindow : Window
     private void Background_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         var menu = BuildLayoutMenu();
-        if (_folder == null && TilesScroll.IsVisible)
+        if (_folder == null && !_layout.IsReadOnly && TilesScroll.IsVisible)
         {
             // Where the click was, if it was in a group: the new folder goes there.
             TileGroup? group = null;
@@ -466,6 +504,7 @@ public partial class MainWindow : Window
         UpdateAllAppsVisibility();
         Activate();
         SearchBox.Focus();
+        if (_layout.IsReadOnly) OpenBookmarks(_layout.FilePath); // bookmarks may have been added meanwhile
         StartBackgroundScan(); // programs may have been installed meanwhile; the list updates only if something changed
     }
 
@@ -485,6 +524,19 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
         {
             ShowMessage($"\"{path}\" could not be started:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenBookmark(string url)
+    {
+        try
+        {
+            ChromeBookmarks.Open(url, _layout.FilePath);
+            LeaveMenu();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            ShowMessage($"The bookmark could not be opened:\n{ex.Message}", MessageBoxImage.Warning);
         }
     }
 
@@ -585,7 +637,7 @@ public partial class MainWindow : Window
 
     private void Tile_MouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed || _pressedTile == null || _dragged) return;
+        if (e.LeftButton != MouseButtonState.Pressed || _pressedTile == null || _dragged || _layout.IsReadOnly) return;
 
         var pos = e.GetPosition(null);
         if (Math.Abs(pos.X - _pressPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
@@ -612,6 +664,7 @@ public partial class MainWindow : Window
         _pressedTile = null;
         if (!click) return;
         if (tile!.IsFolder) OpenFolder(tile);
+        else if (tile.Url != null) OpenBookmark(tile.Url);
         else Launch(tile.Path);
     }
 
@@ -732,6 +785,22 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
 
+        if (_layout.IsReadOnly)
+        {
+            if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
+            else
+            {
+                AddItem(menu, "Open", (_, _) => OpenBookmark(tile.Url!));
+                AddItem(menu, "Copy address", (_, _) =>
+                {
+                    try { Clipboard.SetText(tile.Url!); }
+                    catch (System.Runtime.InteropServices.ExternalException) { } // another program holds the clipboard
+                });
+            }
+            ShowMenu(element, menu, e);
+            return;
+        }
+
         if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
         else AddProgramItems(menu, tile.Path);
         menu.Items.Add(new Separator());
@@ -825,6 +894,7 @@ public partial class MainWindow : Window
     private void GroupTitle_RightClick(object sender, MouseButtonEventArgs e)
     {
         if (sender is not FrameworkElement element || element.DataContext is not TileGroup group) return;
+        if (_layout.IsReadOnly) { e.Handled = true; return; }
 
         var menu = new ContextMenu();
         bool renaming = false;
@@ -1008,6 +1078,11 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
         AddProgramItems(menu, app.Path);
+        if (_layout.IsReadOnly) // nothing can be pinned among the bookmarks
+        {
+            ShowMenu(element, menu, e);
+            return;
+        }
         menu.Items.Add(new Separator());
 
         var pinned = AllGroups().SelectMany(g => g.Tiles).FirstOrDefault(
@@ -1074,7 +1149,7 @@ public partial class MainWindow : Window
         {
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
             else if (AllAppsButton.IsChecked == true) { AllAppsButton.IsChecked = false; UpdateAllAppsVisibility(); }
-            else if (_folder != null) ShowScreen(null);
+            else if (_folder != null) GoBack();
             else LeaveMenu(); // closes, or minimizes when Settings says so (the close button and Alt+F4 always close)
             e.Handled = true;
         }

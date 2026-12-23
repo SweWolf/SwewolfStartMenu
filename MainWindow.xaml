@@ -171,6 +171,7 @@
                             <!-- Without a title nothing is shown, but pointing here shows a hint, so the title can be typed again -->
                             <Grid x:Name="titleArea" Background="Transparent">
                                 <TextBox x:Name="titleBox" Style="{StaticResource GroupTitleBox}"
+                                         IsReadOnly="{Binding IsReadOnly, Mode=OneTime}"
                                          Text="{Binding Title, UpdateSourceTrigger=LostFocus}"
                                          ContextMenuService.IsEnabled="False"
                                          PreviewMouseRightButtonUp="GroupTitle_RightClick"

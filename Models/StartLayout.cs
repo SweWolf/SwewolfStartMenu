@@ -19,6 +19,10 @@ public class TileGroup : INotifyPropertyChanged
 
     public ObservableCollection<Tile> Tiles { get; set; } = new();
 
+    /// <summary>For a group made from somewhere else (Chrome's bookmarks): nothing in it can be changed.</summary>
+    [JsonIgnore]
+    public bool IsReadOnly { get; init; }
+
     private int _columns;
 
     /// <summary>
@@ -58,6 +62,10 @@ public class StartLayout
     /// <summary>The file this layout was loaded from or saved to.</summary>
     [JsonIgnore]
     public string FilePath { get; set; } = "";
+
+    /// <summary>A view of something the app doesn't own (Chrome's bookmarks): it can't be changed and is never saved.</summary>
+    [JsonIgnore]
+    public bool IsReadOnly { get; init; }
 
     public static StartLayout Load(string path)
     {
