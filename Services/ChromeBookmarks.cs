@@ -67,14 +67,13 @@ public static class ChromeBookmarks
             using var file = ReadJson(Path.Combine(UserData, profile, "Bookmarks"));
             var roots = file.RootElement.GetProperty("roots");
 
-            // The top screen is the bookmarks bar, with Chrome's two other collections as folders.
+            // The top screen holds Chrome's collections as folders, the bookmarks bar first.
             var folders = new List<Tile>();
-            var bookmarks = new List<Tile>();
-            Read(roots.GetProperty("bookmark_bar"), folders, bookmarks, cellRows);
-            foreach (var (key, name) in new[] { ("other", "Other bookmarks"), ("synced", "Mobile bookmarks") })
+            using var icons = new ChromeFavicons(Path.Combine(UserData, profile));
+            foreach (var (key, name) in new[] { ("bookmark_bar", "Bookmarks bar"), ("other", "Other bookmarks"), ("synced", "Mobile bookmarks") })
             {
                 if (roots.TryGetProperty(key, out var root) && root.TryGetProperty("children", out var c) && c.GetArrayLength() > 0)
-                    folders.Add(Folder(name, root, cellRows));
+                    folders.Add(Folder(name, root, cellRows, icons));
             }
 
             return new StartLayout
@@ -82,7 +81,7 @@ public static class ChromeBookmarks
                 Name = Profiles().FirstOrDefault(p => p.Path == layoutPath).Name ?? "Chrome bookmarks",
                 FilePath = layoutPath,
                 IsReadOnly = true,
-                Groups = Arrange(folders, bookmarks, cellRows)
+                Groups = Arrange(folders, new List<Tile>(), cellRows)
             };
         }
         catch (Exception ex) when (IsReadError(ex))
@@ -101,7 +100,7 @@ public static class ChromeBookmarks
         return JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 256 });
     }
 
-    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows)
+    private static void Read(JsonElement folder, List<Tile> folders, List<Tile> bookmarks, int cellRows, ChromeFavicons icons)
     {
         if (!folder.TryGetProperty("children", out var children)) return;
         foreach (var child in children.EnumerateArray())
@@ -109,22 +108,26 @@ public static class ChromeBookmarks
             string name = child.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             if (child.TryGetProperty("type", out var type) && type.GetString() == "folder")
             {
-                folders.Add(Folder(name, child, cellRows));
+                folders.Add(Folder(name, child, cellRows, icons));
                 continue;
             }
 
             string url = child.TryGetProperty("url", out var u) ? u.GetString() ?? "" : "";
             if (!CanOpen(url)) continue; // a "javascript:" bookmarklet only works inside a page
             if (name.Length == 0) name = Site(url);
-            bookmarks.Add(new Tile { Name = name, Url = url, FixedIcon = LetterIcon(url, name) });
+            // The site's own icon when Chrome has one. They are small, so they are shown near their real size.
+            var tile = icons.Find(url) is var (image, width)
+                ? new Tile { Name = name, Url = url, FixedIcon = image, IconSize = width >= 32 ? 32 : 24 }
+                : new Tile { Name = name, Url = url, FixedIcon = LetterIcon(url, name), IconSize = 40 };
+            bookmarks.Add(tile);
         }
     }
 
-    private static Tile Folder(string name, JsonElement element, int cellRows)
+    private static Tile Folder(string name, JsonElement element, int cellRows, ChromeFavicons icons)
     {
         var folders = new List<Tile>();
         var bookmarks = new List<Tile>();
-        Read(element, folders, bookmarks, cellRows);
+        Read(element, folders, bookmarks, cellRows, icons);
         return new Tile { Name = name, Folder = Arrange(folders, bookmarks, cellRows) };
     }
 
@@ -192,7 +195,7 @@ public static class ChromeBookmarks
     }
 
     // ---------- The pictures ----------
-    // Not the sites' own icons (yet): the first letter of the site's name, in a color that goes with the site.
+    // For a site Chrome has no icon for: the first letter of the site's name, in a color that goes with the site.
 
     private static string Site(string url)
     {

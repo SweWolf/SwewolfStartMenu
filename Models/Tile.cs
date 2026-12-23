@@ -38,6 +38,10 @@ public class Tile : INotifyPropertyChanged
     [JsonIgnore]
     public ImageSource? FixedIcon { get; init; }
 
+    /// <summary>The largest the icon is drawn. Small pictures (sites' icons) are not stretched to the usual size.</summary>
+    [JsonIgnore]
+    public double IconSize { get; init; } = 64;
+
     /// <summary>For a folder tile: the groups on its screen. Null for an ordinary tile (which has a Path instead).</summary>
     public ObservableCollection<TileGroup>? Folder { get; set; }
 

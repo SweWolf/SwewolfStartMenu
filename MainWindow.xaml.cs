@@ -68,9 +68,6 @@ public partial class MainWindow : Window
         if (_appsView is ListCollectionView appsView) appsView.CustomSort = new SearchRankComparer(() => SearchBox.Text.Trim());
         StartBackgroundScan();
 
-        string? last = AppPaths.LoadLayoutPath(); // ShowLayout below overwrites it
-        bool bookmarks = last?.StartsWith(ChromeBookmarks.PathPrefix) == true;
-
         var layout = LayoutStore.LoadInitial(
             () => _apps.Count > 0 ? _apps.ToList() : StartMenuScanner.Scan(), out string? problem);
         ShowLayout(layout);
@@ -80,11 +77,7 @@ public partial class MainWindow : Window
         {
             Activate();
             // The tiles have a place on the screen now, so the number of visible rows can be worked out.
-            Dispatcher.BeginInvoke(() =>
-            {
-                UpdateMaxRows();
-                if (bookmarks) OpenBookmarks(last!); // last time's view; it is laid out for the number of rows
-            }, DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
         };
     }
 

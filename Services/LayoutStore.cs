@@ -16,13 +16,13 @@ public static class LayoutStore
     }
 
     /// <summary>
-    /// Loads the layout used last time. If it is missing or broken, falls back to the first
-    /// layout in the folder, and as a last resort creates a default one from the Start Menu.
+    /// Loads the layout to start with: always "Default". If that is missing or broken, the one used last time,
+    /// then the first one in the folder, and as a last resort a new default one is made from the Start Menu.
     /// </summary>
     public static StartLayout LoadInitial(Func<List<AppEntry>> getApps, out string? problem)
     {
         problem = null;
-        var candidates = new List<string>();
+        var candidates = new List<string> { Path.Combine(AppPaths.LayoutsFolder, "Default.json") };
         string? last = AppPaths.LoadLayoutPath();
         if (!string.IsNullOrEmpty(last)) candidates.Add(last);
         candidates.AddRange(ListLayoutFiles());
@@ -38,7 +38,7 @@ public static class LayoutStore
         }
 
         var layout = CreateDefault(getApps()); // only now is the list of programs needed
-        layout.SaveAs(UniquePath("Default"));
+        layout.SaveAs(UniquePath("Default")); // a broken Default.json is left as it is
         return layout;
     }
 

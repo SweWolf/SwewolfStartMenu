@@ -227,7 +227,7 @@
                                             </Border.ToolTip>
                                             <Grid>
                                                 <Image Source="{Binding Icon}" Stretch="Uniform" Margin="12"
-                                                       MaxWidth="64" MaxHeight="64"
+                                                       MaxWidth="{Binding IconSize}" MaxHeight="{Binding IconSize}"
                                                        RenderOptions.BitmapScalingMode="HighQuality"/>
                                                 <TextBlock Text="{Binding Name}" Foreground="White" FontSize="13"
                                                            Margin="8,0,8,6" VerticalAlignment="Bottom"
@@ -253,7 +253,7 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Image Source="{Binding Icon}" Stretch="Uniform" Margin="3"
+                                                            <Image Source="{Binding Icon}" Stretch="Uniform" Margin="3" MaxWidth="{Binding IconSize}" MaxHeight="{Binding IconSize}"
                                                                    RenderOptions.BitmapScalingMode="HighQuality"/>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
