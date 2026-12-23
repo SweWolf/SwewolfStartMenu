@@ -27,6 +27,13 @@ public class SettingsWindow : Window
         ToolTip = "The start menu stays in the taskbar, so it can be opened again from there. Esc minimizes it too. The close button (X) and Alt+F4 still close it. When this is off, it closes and has to be started again."
     };
 
+    private readonly CheckBox _showTaskbar = new()
+    {
+        Content = "Show the taskbar",
+        IsChecked = AppPaths.ShowTaskbar,
+        ToolTip = "The start menu leaves the Windows taskbar visible and usable. When you switch to another program, the menu closes, or minimizes if that setting is on."
+    };
+
     public SettingsWindow()
     {
         Title = "Settings";
@@ -41,6 +48,7 @@ public class SettingsWindow : Window
         {
             AppPaths.ShowTileComment = _showComment.IsChecked == true;
             AppPaths.MinimizeOnLaunch = _minimize.IsChecked == true;
+            AppPaths.ShowTaskbar = _showTaskbar.IsChecked == true;
             DialogResult = true;
         };
 
@@ -58,6 +66,8 @@ public class SettingsWindow : Window
         panel.Children.Add(_showComment);
         panel.Children.Add(new TextBlock { Text = "Starting programs", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 0) });
         panel.Children.Add(_minimize);
+        panel.Children.Add(new TextBlock { Text = "Screen", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 8) });
+        panel.Children.Add(_showTaskbar);
         panel.Children.Add(buttons);
         Content = panel;
     }

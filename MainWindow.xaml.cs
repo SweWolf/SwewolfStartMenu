@@ -35,20 +35,24 @@ public partial class MainWindow : Window
     private Tile? _pressedTile;
     private Point _pressPoint;
     private bool _dragged;
+    private bool _closing;
+    private bool _propertiesOpen; // the shortcut Properties window may belong to another program
     private Point _grabOffset;
 
     public MainWindow()
     {
         InitializeComponent();
-        Activated += (_, _) => Topmost = true; // after the shortcut Properties window has been closed
+        Activated += (_, _) =>
+        {
+            Topmost = true; // after the shortcut Properties window has been closed
+            _propertiesOpen = false;
+        };
+        Deactivated += Window_Deactivated;
+        Closing += (_, _) => _closing = true;
         StateChanged += Window_StateChanged;
         ShowInTaskbar = AppPaths.MinimizeOnLaunch; // a button in the taskbar is needed to open it again after minimizing
 
-        // Always full screen: the whole primary screen, over the taskbar.
-        Left = 0;
-        Top = 0;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
+        FillScreen();
 
         // The list of programs: the one from last time at once, and a fresh scan in the background (it takes a
         // second or more, mostly the Store apps). The tiles do not need the list.
@@ -70,6 +74,33 @@ public partial class MainWindow : Window
             // The tiles have a place on the screen now, so the number of visible rows can be worked out.
             Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
         };
+    }
+
+    /// <summary>Always full screen: the whole primary screen, or (Settings) all of it but the taskbar.</summary>
+    private void FillScreen()
+    {
+        var area = Taskbar.MenuArea(AppPaths.ShowTaskbar);
+        Left = area.Left;
+        Top = area.Top;
+        Width = area.Width;
+        Height = area.Height;
+    }
+
+    /// <summary>
+    /// With the taskbar showing, the user can go to another program from there. The menu is topmost and would
+    /// hide it, so it gets out of the way, like after starting a program. Its own dialogs don't count.
+    /// </summary>
+    private void Window_Deactivated(object? sender, EventArgs e)
+    {
+        if (!AppPaths.ShowTaskbar) return;
+
+        // Looked at a moment later, when Windows has decided which window comes to the front.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closing && !_propertiesOpen && !IsActive && WindowState != WindowState.Minimized &&
+                Taskbar.AnotherProgramIsInFront())
+                LeaveMenu();
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -299,6 +330,8 @@ public partial class MainWindow : Window
     {
         if (WindowState == WindowState.Minimized) return;
 
+        FillScreen(); // the taskbar may have been moved meanwhile
+        Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
         SearchBox.Clear();
         AllAppsButton.IsChecked = false;
         UpdateAllAppsVisibility();
@@ -361,11 +394,13 @@ public partial class MainWindow : Window
         {
             // The menu is topmost and would cover the dialog; it becomes topmost again when it is activated.
             Topmost = false;
+            _propertiesOpen = true;
             Process.Start(new ProcessStartInfo(shortcutPath) { UseShellExecute = true, Verb = "properties" });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             Topmost = true;
+            _propertiesOpen = false;
             ShowMessage($"The shortcut could not be opened for editing:\n{ex.Message}", MessageBoxImage.Warning);
         }
     }
@@ -467,8 +502,7 @@ public partial class MainWindow : Window
         row = Math.Max(row, 0);
         if (TileGrid.MaxRows > 0) row = Math.Min(row, Math.Max(TileGrid.MaxRows - tile.RowSpan, 0)); // not below the visible rows
 
-        if (!TileGrid.Fits(group.Tiles, col, row, tile.ColSpan, tile.RowSpan, tile))
-            (col, row) = TileGrid.NearestFree(group.Tiles, tile, col, row);
+        // A tile already there is not a problem: it gets pushed forward when the dropped tile lands (Group_Drop).
         return (group, panel, tile, col, row);
     }
 
@@ -499,6 +533,7 @@ public partial class MainWindow : Window
             }
             t.Tile.Col = t.Col;
             t.Tile.Row = t.Row;
+            TileGrid.PushAside(t.Group, t.Tile);
             TileGrid.EnsureWidth(t.Group, withSpare: true); // dropping near the right edge makes the group wider
             SaveLayout();
         }
@@ -802,6 +837,8 @@ public partial class MainWindow : Window
         if (window.ShowDialog() != true) return;
 
         ShowInTaskbar = AppPaths.MinimizeOnLaunch;
+        FillScreen();
+        Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded); // the number of visible rows may differ
 
         // The tooltips may show something different now.
         foreach (var group in _layout.Groups)

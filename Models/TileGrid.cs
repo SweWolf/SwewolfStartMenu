@@ -86,6 +86,36 @@ public static class TileGrid
     }
 
     /// <summary>
+    /// Call after <paramref name="placed"/> got its place: every other tile it overlaps is pushed forward, each to
+    /// the next free place after its old one (left to right, then the next row). Tiles that don't overlap stay put.
+    /// </summary>
+    public static void PushAside(TileGroup group, Tile placed)
+    {
+        var displaced = group.Tiles
+            .Where(t => t != placed && t.Col >= 0 && t.Row >= 0 &&
+                        placed.Col < t.Col + t.ColSpan && t.Col < placed.Col + placed.ColSpan &&
+                        placed.Row < t.Row + t.RowSpan && t.Row < placed.Row + placed.RowSpan)
+            .OrderBy(t => t.Row).ThenBy(t => t.Col)
+            .Select(t => (Tile: t, t.Col, t.Row))
+            .ToList();
+        foreach (var d in displaced) d.Tile.Col = -1; // out of the way while they are placed again
+
+        int width = Math.Max(group.Columns, DefaultColumns);
+        foreach (var (tile, oldCol, oldRow) in displaced)
+        {
+            int lastRow = MaxRows > 0 ? MaxRows : oldRow + 200;
+            bool found = false;
+            for (int row = oldRow; !found && row + tile.RowSpan <= lastRow; row++)
+                for (int col = row == oldRow ? oldCol + 1 : 0; !found && col + tile.ColSpan <= width; col++)
+                    if (Fits(group.Tiles, col, row, tile.ColSpan, tile.RowSpan, tile))
+                    {
+                        tile.Col = col; tile.Row = row; found = true;
+                    }
+            if (!found) (tile.Col, tile.Row) = FirstFree(group.Tiles, tile);
+        }
+    }
+
+    /// <summary>
     /// Makes sure every tile has a valid place: tiles with a good place keep it, tiles with none
     /// (new, pinned, resized into a neighbor) go to the first free place. <paramref name="keepFirst"/>
     /// is the tile that must keep its place if it collides with another one.

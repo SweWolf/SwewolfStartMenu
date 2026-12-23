@@ -29,6 +29,7 @@ public static class AppPaths
         public string? LayoutPath { get; set; }
         public bool ShowTileComment { get; set; } = true;
         public bool MinimizeOnLaunch { get; set; }
+        public bool ShowTaskbar { get; set; }
     }
 
     private static SettingsData ReadSettings()
@@ -82,6 +83,18 @@ public static class AppPaths
         {
             var data = ReadSettings();
             data.MinimizeOnLaunch = value;
+            WriteSettings(data);
+        }
+    }
+
+    /// <summary>Settings > leave the Windows taskbar visible below (or beside) the menu. Off by default.</summary>
+    public static bool ShowTaskbar
+    {
+        get => ReadSettings().ShowTaskbar;
+        set
+        {
+            var data = ReadSettings();
+            data.ShowTaskbar = value;
             WriteSettings(data);
         }
     }
