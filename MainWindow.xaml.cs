@@ -245,6 +245,21 @@ public partial class MainWindow : Window
         SaveLayout();
     }
 
+    private void SelectFolderIcon(Tile folder)
+    {
+        var dlg = new OpenFileDialog { Title = "Select icon", Filter = FolderIcons.DialogFilter, DereferenceLinks = false };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            folder.IconFile = FolderIcons.Save(dlg.FileName);
+            SaveLayout();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ShowMessage($"\"{dlg.FileName}\" could not be used as an icon:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
     private void DeleteFolder(Tile folder)
     {
         int count = folder.Folder!.Sum(g => g.Tiles.Count);
@@ -755,6 +770,12 @@ public partial class MainWindow : Window
             color.Items.Add(item);
         }
         menu.Items.Add(color);
+
+        if (tile.IsFolder)
+        {
+            AddItem(menu, "Select icon...", (_, _) => SelectFolderIcon(tile));
+            if (tile.IconFile != null) AddItem(menu, "Remove icon", (_, _) => { tile.IconFile = null; SaveLayout(); });
+        }
 
         menu.Items.Add(new Separator());
         if (tile.IsFolder)

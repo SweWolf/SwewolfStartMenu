@@ -22,6 +22,9 @@ public static class AppPaths
 
     public static string IconCacheFolder { get; } = System.IO.Path.Combine(CacheFolder, "IconCache");
 
+    /// <summary>Copies of the icons chosen for folders.</summary>
+    public static string FolderIconsFolder { get; } = System.IO.Path.Combine(DataFolder, "FolderIcons");
+
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
     private class SettingsData

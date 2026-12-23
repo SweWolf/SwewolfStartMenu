@@ -36,12 +36,29 @@ public class Tile : INotifyPropertyChanged
     [JsonIgnore]
     public bool IsFolder => Folder != null;
 
+    private string? _iconFile;
+    private ImageSource? _ownIcon;
+
+    /// <summary>A folder's chosen icon (a file name in the FolderIcons folder). Null: show the icons of its tiles.</summary>
+    public string? IconFile
+    {
+        get => _iconFile;
+        set
+        {
+            _iconFile = value;
+            _ownIcon = string.IsNullOrEmpty(value) ? null : FolderIcons.Load(value);
+            Raise(nameof(Icon));
+            RefreshPreview();
+        }
+    }
+
     /// <summary>The first tiles of a folder, whose icons are shown small on the folder's tile.</summary>
     [JsonIgnore]
-    public IEnumerable<Tile> PreviewTiles => Folder?.SelectMany(g => g.Tiles).Take(4) ?? Enumerable.Empty<Tile>();
+    public IEnumerable<Tile> PreviewTiles =>
+        _ownIcon == null && Folder != null ? Folder.SelectMany(g => g.Tiles).Take(4) : Enumerable.Empty<Tile>();
 
     [JsonIgnore]
-    public bool IsEmptyFolder => IsFolder && !PreviewTiles.Any();
+    public bool IsEmptyFolder => IsFolder && _ownIcon == null && !PreviewTiles.Any();
 
     /// <summary>Call after the tiles in a folder changed.</summary>
     public void RefreshPreview()
@@ -134,7 +151,7 @@ public class Tile : INotifyPropertyChanged
     {
         get
         {
-            if (IsFolder) return null; // a folder shows the icons of its tiles instead
+            if (IsFolder) return _ownIcon; // without one, a folder shows the icons of its tiles instead
 
             if (ShellIcons.TryGetLoaded(Path, 128, out var icon)) return icon;
 
