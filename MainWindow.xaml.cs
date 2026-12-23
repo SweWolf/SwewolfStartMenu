@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<AppEntry> _apps;
     private readonly ICollectionView _appsView;
     private StartLayout _layout = new();
+    private Tile? _folder; // the folder whose screen is shown; null on the main screen
 
     // Drag and drop of tiles
     private Tile? _pressedTile;
@@ -122,7 +123,7 @@ public partial class MainWindow : Window
 
         TileGrid.MaxRows = rows;
         bool moved = false;
-        foreach (var group in _layout.Groups) moved |= TileGrid.Normalize(group);
+        foreach (var group in AllGroups()) moved |= TileGrid.Normalize(group);
         if (moved) SaveLayout();
     }
 
@@ -159,12 +160,97 @@ public partial class MainWindow : Window
 
         // Give every tile a place on the grid (older files and new layouts have none yet).
         bool moved = false;
-        foreach (var group in layout.Groups) moved |= TileGrid.Normalize(group);
+        foreach (var group in AllGroups()) moved |= TileGrid.Normalize(group);
 
-        GroupsList.ItemsSource = layout.Groups;
-        LayoutNameText.Text = layout.Name;
+        ShowScreen(null);
         AppPaths.SaveLayoutPath(layout.FilePath);
         if (moved && !string.IsNullOrEmpty(layout.FilePath)) SaveLayout();
+    }
+
+    // ---------- Screens: the main one, and one for each folder ----------
+
+    /// <summary>The groups on the screen that is shown.</summary>
+    private ObservableCollection<TileGroup> CurrentGroups => _folder?.Folder ?? _layout.Groups;
+
+    /// <summary>The groups of the whole layout, the ones in folders too.</summary>
+    private IEnumerable<TileGroup> AllGroups() =>
+        _layout.Groups.Concat(_layout.Groups.SelectMany(g => g.Tiles).Where(t => t.Folder != null).SelectMany(t => t.Folder!)).ToList();
+
+    /// <summary>The folder tiles (they are only on the main screen: there are no folders in folders).</summary>
+    private IEnumerable<Tile> Folders() => _layout.Groups.SelectMany(g => g.Tiles).Where(t => t.IsFolder);
+
+    /// <summary>Shows a folder's screen, or the main screen (null).</summary>
+    private void ShowScreen(Tile? folder)
+    {
+        _folder = folder;
+        GroupsList.ItemsSource = CurrentGroups;
+        LayoutNameText.Text = folder?.Name ?? _layout.Name;
+        BackButton.Visibility = folder != null ? Visibility.Visible : Visibility.Collapsed;
+        TilesScroll.ScrollToHorizontalOffset(0);
+        UpdateTopBar();
+    }
+
+    private void OpenFolder(Tile folder)
+    {
+        SearchBox.Clear();
+        AllAppsButton.IsChecked = false;
+        UpdateAllAppsVisibility();
+        ShowScreen(folder);
+    }
+
+    private void BackButton_Click(object sender, RoutedEventArgs e)
+    {
+        ShowScreen(null);
+        SearchBox.Focus();
+    }
+
+    /// <summary>A new folder, at the clicked cell of a group when there is room, otherwise in the first free place.</summary>
+    private void NewFolder(TileGroup? group, int col, int row)
+    {
+        var prompt = new PromptWindow("New folder", "Name of the folder:", "New folder") { Owner = this };
+        if (prompt.ShowDialog() != true) return;
+
+        var folder = new Tile
+        {
+            Name = prompt.Value,
+            Size = TileSize.Medium,
+            Folder = new ObservableCollection<TileGroup> { new() { Columns = TileGrid.NewGroupColumns } }
+        };
+        group ??= FirstGroup(_layout.Groups);
+        if (col >= 0 && TileGrid.Fits(group.Tiles, col, row, folder.ColSpan, folder.RowSpan, null))
+            (folder.Col, folder.Row) = (col, row);
+        group.Tiles.Add(folder);
+        TileGrid.Normalize(group);
+        SaveLayout();
+    }
+
+    private static TileGroup FirstGroup(ObservableCollection<TileGroup> groups)
+    {
+        if (groups.Count == 0) groups.Add(new TileGroup { Title = "Group 1", Columns = TileGrid.NewGroupColumns });
+        return groups[0];
+    }
+
+    /// <summary>Takes a tile from where it is and puts it in the first free place of the first group there.</summary>
+    private void MoveTile(Tile tile, ObservableCollection<TileGroup> to)
+    {
+        FindGroup(tile)?.Tiles.Remove(tile);
+        var group = FirstGroup(to);
+        (tile.Col, tile.Row) = (-1, -1);
+        group.Tiles.Add(tile);
+        TileGrid.Normalize(group);
+        foreach (var folder in Folders()) folder.RefreshPreview();
+        SaveLayout();
+    }
+
+    private void DeleteFolder(Tile folder)
+    {
+        int count = folder.Folder!.Sum(g => g.Tiles.Count);
+        if (count > 0 && MessageBox.Show(this,
+                $"Delete the folder \"{folder.Name}\" and the {count} tiles in it?",
+                AppPaths.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        FindGroup(folder)?.Tiles.Remove(folder);
+        SaveLayout();
     }
 
     private void SaveLayout()
@@ -225,7 +311,21 @@ public partial class MainWindow : Window
     private void Background_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         var menu = BuildLayoutMenu();
+        if (_folder == null && TilesScroll.IsVisible)
+        {
+            // Where the click was, if it was in a group: the new folder goes there.
+            TileGroup? group = null;
+            int col = -1, row = -1;
+            if (e.OriginalSource is TilePanel panel && panel.DataContext is TileGroup clicked)
+            {
+                var pos = Mouse.GetPosition(panel);
+                (group, col, row) = (clicked, (int)(pos.X / panel.CellSize), (int)(pos.Y / panel.CellSize));
+            }
+            menu.Items.Insert(menu.Items.IndexOf(menu.Items.OfType<MenuItem>().First(i => Equals(i.Header, "New group"))) + 1,
+                NewItem("New folder...", (_, _) => NewFolder(group, col, row)));
+        }
         menu.Items.Add(new Separator());
+        if (_folder != null) AddItem(menu, "Back", BackButton_Click);
         AddItem(menu, "Close", (_, _) => Close());
         ShowMenu((FrameworkElement)sender, menu, e);
     }
@@ -320,7 +420,7 @@ public partial class MainWindow : Window
 
     private void AddGroup()
     {
-        _layout.Groups.Add(new TileGroup { Title = $"Group {_layout.Groups.Count + 1}", Columns = TileGrid.NewGroupColumns });
+        CurrentGroups.Add(new TileGroup { Title = $"Group {CurrentGroups.Count + 1}", Columns = TileGrid.NewGroupColumns });
         SaveLayout();
     }
 
@@ -342,6 +442,7 @@ public partial class MainWindow : Window
 
         FillScreen(); // the taskbar may have been moved meanwhile
         Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
+        ShowScreen(null);
         SearchBox.Clear();
         AllAppsButton.IsChecked = false;
         UpdateAllAppsVisibility();
@@ -491,7 +592,9 @@ public partial class MainWindow : Window
         var tile = TileOf(sender);
         bool click = tile != null && tile == _pressedTile && !_dragged;
         _pressedTile = null;
-        if (click) Launch(tile!.Path);
+        if (!click) return;
+        if (tile!.IsFolder) OpenFolder(tile);
+        else Launch(tile.Path);
     }
 
     /// <summary>
@@ -516,11 +619,28 @@ public partial class MainWindow : Window
         return (group, panel, tile, col, row);
     }
 
+    /// <summary>The folder tile under the mouse, when a tile is dragged there to be put into it.</summary>
+    private static Tile? FolderUnder(DragEventArgs e, TileGroup group, TilePanel panel, Tile dragged)
+    {
+        if (dragged.IsFolder) return null; // no folders in folders: it just pushes the other one aside
+        var pos = e.GetPosition(panel);
+        double col = pos.X / panel.CellSize, row = pos.Y / panel.CellSize;
+        return group.Tiles.FirstOrDefault(t => t.IsFolder && t != dragged && t.Col >= 0 &&
+                                               col >= t.Col && col < t.Col + t.ColSpan &&
+                                               row >= t.Row && row < t.Row + t.RowSpan);
+    }
+
     private void Group_DragOver(object sender, DragEventArgs e)
     {
         var target = DropTarget(sender, e);
         e.Effects = target != null ? DragDropEffects.Move : DragDropEffects.None;
-        if (target is { } t) t.Panel.SetGhost((t.Col, t.Row, t.Tile.ColSpan, t.Tile.RowSpan));
+        if (target is { } t)
+        {
+            var into = FolderUnder(e, t.Group, t.Panel, t.Tile);
+            t.Panel.SetGhost(into != null
+                ? (into.Col, into.Row, into.ColSpan, into.RowSpan) // the outline on the folder: it will go in there
+                : (t.Col, t.Row, t.Tile.ColSpan, t.Tile.RowSpan));
+        }
         e.Handled = true;
     }
 
@@ -535,6 +655,12 @@ public partial class MainWindow : Window
         if (target is { } t)
         {
             t.Panel.SetGhost(null);
+            if (FolderUnder(e, t.Group, t.Panel, t.Tile) is Tile into)
+            {
+                MoveTile(t.Tile, into.Folder!);
+                e.Handled = true;
+                return;
+            }
             var from = FindGroup(t.Tile);
             if (from != t.Group)
             {
@@ -568,7 +694,7 @@ public partial class MainWindow : Window
         else if (x < 40) TilesScroll.ScrollToHorizontalOffset(TilesScroll.HorizontalOffset - 12);
     }
 
-    private TileGroup? FindGroup(Tile tile) => _layout.Groups.FirstOrDefault(g => g.Tiles.Contains(tile));
+    private TileGroup? FindGroup(Tile tile) => AllGroups().FirstOrDefault(g => g.Tiles.Contains(tile));
 
     private static T? FindDescendant<T>(DependencyObject parent) where T : DependencyObject
     {
@@ -588,11 +714,14 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
 
-        AddProgramItems(menu, tile.Path);
+        if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
+        else AddProgramItems(menu, tile.Path);
         menu.Items.Add(new Separator());
         AddItem(menu, "Rename...", (_, _) =>
         {
-            var prompt = new PromptWindow("Rename tile", "Name of the tile:", tile.Name) { Owner = this };
+            var prompt = tile.IsFolder
+                ? new PromptWindow("Rename folder", "Name of the folder:", tile.Name) { Owner = this }
+                : new PromptWindow("Rename tile", "Name of the tile:", tile.Name) { Owner = this };
             if (prompt.ShowDialog() != true) return;
             tile.Name = prompt.Value;
             SaveLayout();
@@ -625,20 +754,42 @@ public partial class MainWindow : Window
         menu.Items.Add(color);
 
         menu.Items.Add(new Separator());
-        AddItem(menu, "Unpin from Start", (_, _) =>
+        if (tile.IsFolder)
         {
-            FindGroup(tile)?.Tiles.Remove(tile);
-            SaveLayout();
-        });
+            AddItem(menu, "Delete folder", (_, _) => DeleteFolder(tile));
+        }
+        else
+        {
+            if (_folder != null) AddItem(menu, "Move out of folder", (_, _) => MoveTile(tile, _layout.Groups));
+            else if (Folders().Any())
+            {
+                var move = new MenuItem { Header = "Move to folder" };
+                foreach (var folder in Folders())
+                {
+                    var target = folder;
+                    var item = new MenuItem { Header = target.Name.Replace("_", "__") };
+                    item.Click += (_, _) => MoveTile(tile, target.Folder!);
+                    move.Items.Add(item);
+                }
+                menu.Items.Add(move);
+            }
+            AddItem(menu, "Unpin from Start", (_, _) =>
+            {
+                FindGroup(tile)?.Tiles.Remove(tile);
+                SaveLayout();
+            });
+        }
 
         ShowMenu(element, menu, e);
     }
 
-    private static void AddItem(ContextMenu menu, string header, RoutedEventHandler click)
+    private static void AddItem(ContextMenu menu, string header, RoutedEventHandler click) => menu.Items.Add(NewItem(header, click));
+
+    private static MenuItem NewItem(string header, RoutedEventHandler click)
     {
         var item = new MenuItem { Header = header };
         item.Click += click;
-        menu.Items.Add(item);
+        return item;
     }
 
     // ---------- Groups ----------
@@ -703,17 +854,18 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
         if (group.Tiles.Count > 0)
         {
-            var keep = new MenuItem { Header = "Delete group, keep its tiles", IsEnabled = _layout.Groups.Count > 1 };
+            var keep = new MenuItem { Header = "Delete group, keep its tiles", IsEnabled = CurrentGroups.Count > 1 };
             keep.Click += (_, _) => DeleteGroupKeepTiles(group);
             menu.Items.Add(keep);
         }
         AddItem(menu, group.Tiles.Count > 0 ? "Delete group and its tiles" : "Delete group", (_, _) =>
         {
+            string folders = group.Tiles.Any(t => t.IsFolder) ? " This includes folders and everything in them." : "";
             if (group.Tiles.Count > 0 && MessageBox.Show(this,
-                    $"Delete the group {GroupName(group)} and its {group.Tiles.Count} tiles?",
+                    $"Delete the group {GroupName(group)} and its {group.Tiles.Count} tiles?{folders}",
                     AppPaths.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
-            _layout.Groups.Remove(group);
+            CurrentGroups.Remove(group);
             SaveLayout();
         });
         ShowMenu(element, menu, e);
@@ -728,8 +880,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void DeleteGroupKeepTiles(TileGroup group)
     {
-        int index = _layout.Groups.IndexOf(group);
-        var target = index > 0 ? _layout.Groups[index - 1] : _layout.Groups.ElementAtOrDefault(1);
+        int index = CurrentGroups.IndexOf(group);
+        var target = index > 0 ? CurrentGroups[index - 1] : CurrentGroups.ElementAtOrDefault(1);
         if (target == null) return;
 
         foreach (var tile in group.Tiles.ToList())
@@ -740,7 +892,7 @@ public partial class MainWindow : Window
         }
         group.Tiles.Clear();
         TileGrid.EnsureWidth(target, withSpare: true);
-        _layout.Groups.Remove(group);
+        CurrentGroups.Remove(group);
         SaveLayout();
     }
 
@@ -800,12 +952,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// With "Hide the top bar" on, the bar is only visible while it is in use: the mouse is over it, something is
-    /// being searched for, All apps or the Layout menu is open, or a button has been reached with the keyboard.
+    /// being searched for, a folder, All apps or the Layout menu is open, or a button has been reached with the keyboard.
     /// It keeps its room, so the tiles don't move.
     /// </summary>
     private void UpdateTopBar()
     {
-        bool show = !_hideTopBar || TopBarArea.IsMouseOver || SearchBox.Text.Length > 0 ||
+        bool show = !_hideTopBar || _folder != null || TopBarArea.IsMouseOver || SearchBox.Text.Length > 0 ||
                     AllAppsButton.IsChecked == true || _layoutButtonMenu != null ||
                     (TopBarArea.IsKeyboardFocusWithin && Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase &&
                      InputManager.Current.MostRecentInputDevice is KeyboardDevice);
@@ -833,15 +985,16 @@ public partial class MainWindow : Window
         AddProgramItems(menu, app.Path);
         menu.Items.Add(new Separator());
 
-        var pinned = _layout.Groups.SelectMany(g => g.Tiles).FirstOrDefault(
+        var pinned = AllGroups().SelectMany(g => g.Tiles).FirstOrDefault(
             t => string.Equals(t.Path, app.Path, StringComparison.OrdinalIgnoreCase));
         if (pinned == null)
         {
             AddItem(menu, "Pin to Start", (_, _) =>
             {
-                if (_layout.Groups.Count == 0) _layout.Groups.Add(new TileGroup { Title = "Group 1", Columns = TileGrid.NewGroupColumns });
-                _layout.Groups[0].Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
-                TileGrid.Normalize(_layout.Groups[0]);
+                // On the screen that is shown: the main one, or the open folder.
+                var group = FirstGroup(CurrentGroups);
+                group.Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
+                TileGrid.Normalize(group);
                 SaveLayout();
             });
         }
@@ -872,7 +1025,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded); // the number of visible rows may differ
 
         // The tooltips may show something different now.
-        foreach (var group in _layout.Groups)
+        foreach (var group in AllGroups())
             foreach (var tile in group.Tiles) tile.RefreshToolTip();
     }
 
@@ -896,6 +1049,7 @@ public partial class MainWindow : Window
         {
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
             else if (AllAppsButton.IsChecked == true) { AllAppsButton.IsChecked = false; UpdateAllAppsVisibility(); }
+            else if (_folder != null) ShowScreen(null);
             else LeaveMenu(); // closes, or minimizes when Settings says so (the close button and Alt+F4 always close)
             e.Handled = true;
         }

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json.Serialization;
 using System.Windows.Media;
@@ -28,6 +29,26 @@ public class Tile : INotifyPropertyChanged
 
     /// <summary>The shortcut (.lnk), program, folder or shell:AppsFolder path to start.</summary>
     public string Path { get; set; } = "";
+
+    /// <summary>For a folder tile: the groups on its screen. Null for an ordinary tile (which has a Path instead).</summary>
+    public ObservableCollection<TileGroup>? Folder { get; set; }
+
+    [JsonIgnore]
+    public bool IsFolder => Folder != null;
+
+    /// <summary>The first tiles of a folder, whose icons are shown small on the folder's tile.</summary>
+    [JsonIgnore]
+    public IEnumerable<Tile> PreviewTiles => Folder?.SelectMany(g => g.Tiles).Take(4) ?? Enumerable.Empty<Tile>();
+
+    [JsonIgnore]
+    public bool IsEmptyFolder => IsFolder && !PreviewTiles.Any();
+
+    /// <summary>Call after the tiles in a folder changed.</summary>
+    public void RefreshPreview()
+    {
+        Raise(nameof(PreviewTiles));
+        Raise(nameof(IsEmptyFolder));
+    }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public TileSize Size
@@ -97,7 +118,7 @@ public class Tile : INotifyPropertyChanged
     {
         get
         {
-            if (!AppPaths.ShowTileComment) return Name;
+            if (IsFolder || !AppPaths.ShowTileComment) return Name;
             _comment ??= ShortcutInfo.Comment(Path);
             // No comment, or one that only repeats the name: show just the name. Otherwise a blank line between.
             bool same = string.Equals(_comment, Name.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -113,6 +134,8 @@ public class Tile : INotifyPropertyChanged
     {
         get
         {
+            if (IsFolder) return null; // a folder shows the icons of its tiles instead
+
             if (ShellIcons.TryGetLoaded(Path, 128, out var icon)) return icon;
 
             // Not loaded yet: the tile is shown without its picture now, and the picture follows from a background thread.

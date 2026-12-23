@@ -134,8 +134,13 @@
                 </TextBlock>
             </Grid>
 
-            <TextBlock Grid.Column="1" x:Name="LayoutNameText" Foreground="{StaticResource DimBrush}" FontSize="14"
-                       VerticalAlignment="Center" Margin="20,0,0,0"/>
+            <!-- The layout's name, or in a folder: the Back button and the folder's name -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                <Button x:Name="BackButton" Content="&#x2190; Back" ToolTip="Back (Esc)" Visibility="Collapsed"
+                        Style="{StaticResource BarButton}" Margin="0,0,0,0" Click="BackButton_Click"/>
+                <TextBlock x:Name="LayoutNameText" Foreground="{StaticResource DimBrush}" FontSize="14"
+                           VerticalAlignment="Center" Margin="12,0,0,0"/>
+            </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal">
                 <ToggleButton x:Name="AllAppsButton" Content="All apps" Style="{StaticResource BarToggle}"
@@ -237,6 +242,34 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
+                                                <!-- A folder: the icons of its first tiles, or a folder picture while it is empty -->
+                                                <ItemsControl ItemsSource="{Binding PreviewTiles}" Margin="12,10,12,22" IsHitTestVisible="False"
+                                                              Focusable="False" MaxWidth="100" MaxHeight="100">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <UniformGrid Rows="2" Columns="2"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Image Source="{Binding Icon}" Stretch="Uniform" Margin="3"
+                                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Viewbox Margin="14,14,14,24" MaxWidth="56" MaxHeight="56">
+                                                    <Viewbox.Style>
+                                                        <Style TargetType="Viewbox">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsEmptyFolder}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Viewbox.Style>
+                                                    <Path Fill="White" Width="24" Height="20" Data="M0,2 A2,2 0 0 1 2,0 L9,0 L11,3 L22,3 A2,2 0 0 1 24,5 L24,18 A2,2 0 0 1 22,20 L2,20 A2,2 0 0 1 0,18 Z"/>
+                                                </Viewbox>
                                                 <Border x:Name="hover" BorderBrush="#AAFFFFFF" BorderThickness="2" Visibility="Collapsed"/>
                                             </Grid>
                                         </Border>
