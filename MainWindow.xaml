@@ -115,7 +115,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0" Width="340">
+            <Grid Grid.Column="0" x:Name="SearchArea" Width="340">
                 <TextBox x:Name="SearchBox" FontSize="16" Padding="10,7" Background="#22FFFFFF"
                          Foreground="{StaticResource TextBrush}" CaretBrush="White" BorderThickness="0"
                          TextChanged="SearchBox_TextChanged"/>
@@ -142,7 +142,7 @@
                            VerticalAlignment="Center" Margin="12,0,0,0"/>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <StackPanel Grid.Column="2" x:Name="BarButtons" Orientation="Horizontal">
                 <ToggleButton x:Name="AllAppsButton" Content="All apps" Style="{StaticResource BarToggle}"
                               Click="AllAppsButton_Click"/>
                 <Button x:Name="LayoutButton" Content="Layout &#x25BE;" Style="{StaticResource BarButton}"

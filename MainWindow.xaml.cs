@@ -185,6 +185,9 @@ public partial class MainWindow : Window
         _folder = folder;
         GroupsList.ItemsSource = CurrentGroups;
         LayoutNameText.Text = folder?.Name ?? _layout.Name;
+        // A folder's name is the title of its screen; the layout's name is only a note beside the search box.
+        LayoutNameText.FontSize = folder != null ? 22 : 14;
+        LayoutNameText.Foreground = (System.Windows.Media.Brush)FindResource(folder != null ? "TextBrush" : "DimBrush");
         BackButton.Visibility = folder != null ? Visibility.Visible : Visibility.Collapsed;
         TilesScroll.ScrollToHorizontalOffset(0);
         UpdateTopBar();
@@ -952,16 +955,17 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// With "Hide the top bar" on, the bar is only visible while it is in use: the mouse is over it, something is
-    /// being searched for, a folder, All apps or the Layout menu is open, or a button has been reached with the keyboard.
-    /// It keeps its room, so the tiles don't move.
+    /// being searched for, All apps or the Layout menu is open, or a button has been reached with the keyboard.
+    /// In a folder its name stays visible, so it is clear where you are. Hidden parts keep their room, so nothing moves.
     /// </summary>
     private void UpdateTopBar()
     {
-        bool show = !_hideTopBar || _folder != null || TopBarArea.IsMouseOver || SearchBox.Text.Length > 0 ||
+        bool show = !_hideTopBar || TopBarArea.IsMouseOver || SearchBox.Text.Length > 0 ||
                     AllAppsButton.IsChecked == true || _layoutButtonMenu != null ||
                     (TopBarArea.IsKeyboardFocusWithin && Keyboard.FocusedElement is System.Windows.Controls.Primitives.ButtonBase &&
                      InputManager.Current.MostRecentInputDevice is KeyboardDevice);
-        TopBar.Opacity = show ? 1 : 0;
+        SearchArea.Opacity = BackButton.Opacity = BarButtons.Opacity = show ? 1 : 0;
+        LayoutNameText.Opacity = show || _folder != null ? 1 : 0;
     }
 
     private void AllAppsButton_Click(object sender, RoutedEventArgs e) => UpdateAllAppsVisibility();
