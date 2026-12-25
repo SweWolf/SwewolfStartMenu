@@ -30,6 +30,13 @@ public class Tile : INotifyPropertyChanged
     /// <summary>The shortcut (.lnk), program, folder or shell:AppsFolder path to start.</summary>
     public string Path { get; set; } = "";
 
+    /// <summary>Not a tile to click but a title placed on the grid, above the tiles it names.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsHeading { get; init; }
+
+    /// <summary>How many small cells wide a title is.</summary>
+    public const int HeadingColumns = 4;
+
     /// <summary>For a bookmark tile: the web address. Such tiles are never saved in a layout file.</summary>
     [JsonIgnore]
     public string? Url { get; init; }
@@ -67,7 +74,7 @@ public class Tile : INotifyPropertyChanged
     /// <summary>The first tiles of a folder, whose icons are shown small on the folder's tile.</summary>
     [JsonIgnore]
     public IEnumerable<Tile> PreviewTiles =>
-        _ownIcon == null && Folder != null ? Folder.SelectMany(g => g.Tiles).Where(t => !t.IsFolder).Take(4) : Enumerable.Empty<Tile>();
+        _ownIcon == null && Folder != null ? Folder.SelectMany(g => g.Tiles).Where(t => !t.IsFolder && !t.IsHeading).Take(4) : Enumerable.Empty<Tile>();
 
     [JsonIgnore]
     public bool IsEmptyFolder => IsFolder && _ownIcon == null && !PreviewTiles.Any();
@@ -117,19 +124,20 @@ public class Tile : INotifyPropertyChanged
     }
 
     [JsonIgnore]
-    public int ColSpan => Size switch { TileSize.Small => 1, TileSize.Medium => 2, _ => 4 };
+    public int ColSpan => IsHeading ? HeadingColumns : Size switch { TileSize.Small => 1, TileSize.Medium => 2, _ => 4 };
 
     [JsonIgnore]
-    public int RowSpan => Size switch { TileSize.Small => 1, TileSize.Medium => 2, TileSize.Wide => 2, _ => 4 };
+    public int RowSpan => IsHeading ? 1 : Size switch { TileSize.Small => 1, TileSize.Medium => 2, TileSize.Wide => 2, _ => 4 };
 
     [JsonIgnore]
-    public bool ShowName => Size != TileSize.Small;
+    public bool ShowName => Size != TileSize.Small && !IsHeading;
 
     [JsonIgnore]
     public Brush Brush
     {
         get
         {
+            if (IsHeading) return Brushes.Transparent; // still catches the mouse
             if (!string.IsNullOrWhiteSpace(Color))
             {
                 try { return (Brush)new BrushConverter().ConvertFromString(Color)!; }
@@ -164,6 +172,7 @@ public class Tile : INotifyPropertyChanged
     {
         get
         {
+            if (IsHeading) return null;
             if (FixedIcon != null) return FixedIcon;
             if (IsFolder) return _ownIcon; // without one, a folder shows the icons of its tiles instead
 

@@ -237,6 +237,26 @@ public partial class MainWindow : Window
         SaveLayout();
     }
 
+    /// <summary>A title on the grid, in the clicked row. It names the tiles below it without moving them.</summary>
+    private void AddHeading(TileGroup group, int col, int row)
+    {
+        // Tiles usually start at an even column, so the title does too; further left when there is no room to the right.
+        col -= col % 2;
+        int free = new[] { col, col - 2 }.Where(c => TileGrid.Fits(group.Tiles, c, row, Tile.HeadingColumns, 1, null))
+                                         .DefaultIfEmpty(-1).First();
+        if (free < 0)
+        {
+            ShowMessage($"There is no room for a title here. It needs {Tile.HeadingColumns} empty small cells in a row.", MessageBoxImage.Information);
+            return;
+        }
+        var prompt = new PromptWindow("Add title", "Title:") { Owner = this };
+        if (prompt.ShowDialog() != true) return;
+
+        group.Tiles.Add(new Tile { Name = prompt.Value, IsHeading = true, Col = free, Row = row });
+        TileGrid.EnsureWidth(group);
+        SaveLayout();
+    }
+
     private static TileGroup FirstGroup(ObservableCollection<TileGroup> groups)
     {
         if (groups.Count == 0) groups.Add(new TileGroup { Title = "Group 1", Columns = TileGrid.NewGroupColumns });
@@ -272,7 +292,7 @@ public partial class MainWindow : Window
 
     private void DeleteFolder(Tile folder)
     {
-        int count = folder.Folder!.Sum(g => g.Tiles.Count);
+        int count = folder.Folder!.Sum(g => g.Tiles.Count(t => !t.IsHeading));
         if (count > 0 && MessageBox.Show(this,
                 $"Delete the folder \"{folder.Name}\" and the {count} tiles in it?",
                 AppPaths.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -377,6 +397,10 @@ public partial class MainWindow : Window
             menu.Items[add] = AddTileMenu(new Spot(group, col, row));
             menu.Items.Insert(menu.Items.IndexOf(menu.Items.OfType<MenuItem>().First(i => Equals(i.Header, "New group"))) + 1,
                 NewItem("New folder...", (_, _) => NewFolder(group, col, row)));
+            if (group != null)
+            {
+                menu.Items.Insert(add, NewItem("Add title here...", (_, _) => AddHeading(group, col, row)));
+            }
         }
         menu.Items.Add(new Separator());
         if (_folder != null) AddItem(menu, "Back", BackButton_Click);
@@ -688,7 +712,7 @@ public partial class MainWindow : Window
         var tile = TileOf(sender);
         bool click = tile != null && tile == _pressedTile && !_dragged;
         _pressedTile = null;
-        if (!click) return;
+        if (!click || tile!.IsHeading) return;
         if (tile!.IsFolder) OpenFolder(tile);
         else if (tile.Url != null) OpenBookmark(tile.Url);
         else Launch(tile.Path);
@@ -719,7 +743,7 @@ public partial class MainWindow : Window
     /// <summary>The folder tile under the mouse, when a tile is dragged there to be put into it.</summary>
     private static Tile? FolderUnder(DragEventArgs e, TileGroup group, TilePanel panel, Tile dragged)
     {
-        if (dragged.IsFolder) return null; // no folders in folders: it just pushes the other one aside
+        if (dragged.IsFolder || dragged.IsHeading) return null; // no folders in folders: it just pushes the other one aside
         var pos = e.GetPosition(panel);
         double col = pos.X / panel.CellSize, row = pos.Y / panel.CellSize;
         return group.Tiles.FirstOrDefault(t => t.IsFolder && t != dragged && t.Col >= 0 &&
@@ -840,6 +864,24 @@ public partial class MainWindow : Window
                     catch (System.Runtime.InteropServices.ExternalException) { } // another program holds the clipboard
                 });
             }
+            ShowMenu(element, menu, e);
+            return;
+        }
+
+        if (tile.IsHeading)
+        {
+            AddItem(menu, "Rename...", (_, _) =>
+            {
+                var prompt = new PromptWindow("Rename title", "Title:", tile.Name) { Owner = this };
+                if (prompt.ShowDialog() != true) return;
+                tile.Name = prompt.Value;
+                SaveLayout();
+            });
+            AddItem(menu, "Remove title", (_, _) =>
+            {
+                FindGroup(tile)?.Tiles.Remove(tile);
+                SaveLayout();
+            });
             ShowMenu(element, menu, e);
             return;
         }
@@ -1002,7 +1044,7 @@ public partial class MainWindow : Window
         {
             string folders = group.Tiles.Any(t => t.IsFolder) ? " This includes folders and everything in them." : "";
             if (group.Tiles.Count > 0 && MessageBox.Show(this,
-                    $"Delete the group {GroupName(group)} and its {group.Tiles.Count} tiles?{folders}",
+                    $"Delete the group {GroupName(group)} and its {group.Tiles.Count(t => !t.IsHeading)} tiles?{folders}",
                     AppPaths.AppName, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             CurrentGroups.Remove(group);

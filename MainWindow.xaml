@@ -274,10 +274,18 @@
                                                     </Viewbox.Style>
                                                     <Path Fill="White" Width="24" Height="20" Data="M0,2 A2,2 0 0 1 2,0 L9,0 L11,3 L22,3 A2,2 0 0 1 24,5 L24,18 A2,2 0 0 1 22,20 L2,20 A2,2 0 0 1 0,18 Z"/>
                                                 </Viewbox>
+                                                <TextBlock x:Name="heading" Text="{Binding Name}" Visibility="Collapsed"
+                                                           Foreground="{StaticResource TextBrush}" FontSize="15" Margin="2,0,2,8"
+                                                           VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/>
                                                 <Border x:Name="hover" BorderBrush="#AAFFFFFF" BorderThickness="2" Visibility="Collapsed"/>
                                             </Grid>
                                         </Border>
                                         <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                                                <Setter TargetName="heading" Property="Visibility" Value="Visible"/>
+                                                <Setter TargetName="tile" Property="Cursor" Value="Arrow"/>
+                                                <Setter TargetName="tile" Property="ToolTipService.IsEnabled" Value="False"/>
+                                            </DataTrigger>
                                             <Trigger SourceName="tile" Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="hover" Property="Visibility" Value="Visible"/>
                                             </Trigger>
