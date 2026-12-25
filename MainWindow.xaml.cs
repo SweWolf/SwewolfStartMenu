@@ -506,11 +506,12 @@ public partial class MainWindow : Window
         StartBackgroundScan(); // programs may have been installed meanwhile; the list updates only if something changed
     }
 
-    private void Launch(string path, bool asAdmin = false)
+    private void Launch(string path, bool asAdmin = false, string arguments = "")
     {
         try
         {
-            var info = new ProcessStartInfo(path) { UseShellExecute = true };
+            // For a shortcut, Windows adds these after the shortcut's own arguments.
+            var info = new ProcessStartInfo(path) { UseShellExecute = true, Arguments = arguments };
             if (asAdmin) info.Verb = "runas";
             Process.Start(info);
             LeaveMenu();
@@ -523,6 +524,26 @@ public partial class MainWindow : Window
         {
             ShowMessage($"\"{path}\" could not be started:\n{ex.Message}", MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>A program, or a shortcut to one. Documents and folders take no arguments.</summary>
+    private static bool TakesArguments(string path)
+    {
+        string? program = path;
+        if (IsShortcut(path))
+        {
+            program = ShortcutTarget(path);
+            if (string.IsNullOrEmpty(program)) return true; // some installers' shortcuts do not tell their target
+        }
+        return Path.GetExtension(program).ToLowerInvariant() is ".exe" or ".com" or ".bat" or ".cmd";
+    }
+
+    private void RunWithArguments(string name, string path)
+    {
+        var window = new ArgumentsWindow(name, AppPaths.LoadArguments(path)) { Owner = this };
+        if (window.ShowDialog() != true) return;
+        AppPaths.SaveArguments(path, window.Arguments);
+        Launch(path, window.AsAdministrator, window.Arguments);
     }
 
     private void OpenBookmark(string url)
@@ -601,7 +622,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The commands every program has in a right-click menu: Open, Run as administrator, Open file location.</summary>
-    private void AddProgramItems(ContextMenu menu, string path)
+    private void AddProgramItems(ContextMenu menu, string name, string path)
     {
         AddItem(menu, "Open", (_, _) => Launch(path));
         if (IsStoreApp(path)) return; // Store apps have neither an administrator mode nor a file location
@@ -612,6 +633,7 @@ public partial class MainWindow : Window
             return;
         }
         AddItem(menu, "Run as administrator", (_, _) => Launch(path, asAdmin: true));
+        if (TakesArguments(path)) AddItem(menu, "Run with arguments...", (_, _) => RunWithArguments(name, path));
         if (IsShortcut(path))
         {
             AddItem(menu, "Open shortcut location", (_, _) => ShowInExplorer(path));
@@ -823,7 +845,7 @@ public partial class MainWindow : Window
         }
 
         if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
-        else AddProgramItems(menu, tile.Path);
+        else AddProgramItems(menu, tile.Name, tile.Path);
         menu.Items.Add(new Separator());
         AddItem(menu, "Rename...", (_, _) =>
         {
@@ -1102,7 +1124,7 @@ public partial class MainWindow : Window
         if (sender is not FrameworkElement element || element.DataContext is not AppEntry app) return;
 
         var menu = new ContextMenu();
-        AddProgramItems(menu, app.Path);
+        AddProgramItems(menu, app.Name, app.Path);
         if (_layout.IsReadOnly) // nothing can be pinned among the bookmarks
         {
             ShowMenu(element, menu, e);

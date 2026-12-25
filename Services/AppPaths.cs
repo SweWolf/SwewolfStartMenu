@@ -37,6 +37,9 @@ public static class AppPaths
         public bool MinimizeOnLaunch { get; set; }
         public bool ShowTaskbar { get; set; }
         public bool HideTopBar { get; set; }
+
+        /// <summary>The arguments typed last for a program, by its path.</summary>
+        public Dictionary<string, string> Arguments { get; set; } = new();
     }
 
     private static SettingsData ReadSettings()
@@ -79,6 +82,18 @@ public static class AppPaths
     {
         var data = ReadSettings();
         data.LayoutPath = path;
+        WriteSettings(data);
+    }
+
+    /// <summary>What was typed last in "Run with arguments" for this program.</summary>
+    public static string LoadArguments(string program) =>
+        ReadSettings().Arguments.GetValueOrDefault(program.ToLowerInvariant(), "");
+
+    public static void SaveArguments(string program, string arguments)
+    {
+        var data = ReadSettings();
+        if (arguments.Length == 0) data.Arguments.Remove(program.ToLowerInvariant());
+        else data.Arguments[program.ToLowerInvariant()] = arguments;
         WriteSettings(data);
     }
 
