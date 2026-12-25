@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using SwewolfStartMenu.Controls;
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
         ShowInTaskbar = AppPaths.MinimizeOnLaunch; // a button in the taskbar is needed to open it again after minimizing
 
         FillScreen();
+        ApplyOpacity(AppPaths.BackgroundOpacity);
         UpdateTopBar();
 
         // The list of programs: the one from last time at once, and a fresh scan in the background (it takes a
@@ -89,6 +91,22 @@ public partial class MainWindow : Window
         Top = area.Top;
         Width = area.Width;
         Height = area.Height;
+    }
+
+    /// <summary>
+    /// How much the background hides what is behind the menu, in percent. When that is little, the texts and buttons
+    /// get a plate of the same color, so that together they stay readable on anything.
+    /// </summary>
+    private void ApplyOpacity(int percent)
+    {
+        const double readable = 0.85;
+        double opacity = Math.Clamp(percent, 0, 100) / 100.0;
+        // Never quite 0: Windows lets clicks through fully transparent pixels, to whatever is behind.
+        byte background = (byte)Math.Max(1, Math.Round(opacity * 255));
+        byte plate = opacity >= readable ? (byte)0 : (byte)Math.Round((readable - opacity) / (1 - opacity) * 255);
+
+        Board.Background = new SolidColorBrush(Color.FromArgb(background, 0x10, 0x18, 0x22));
+        Resources["PlateBrush"] = new SolidColorBrush(Color.FromArgb(plate, 0x10, 0x18, 0x22));
     }
 
     /// <summary>
@@ -1211,8 +1229,10 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new SettingsWindow { Owner = this };
-        if (window.ShowDialog() != true) return;
+        var window = new SettingsWindow(ApplyOpacity) { Owner = this };
+        bool ok = window.ShowDialog() == true;
+        ApplyOpacity(AppPaths.BackgroundOpacity); // the saved value: the preview is undone on Cancel
+        if (!ok) return;
 
         ShowInTaskbar = AppPaths.MinimizeOnLaunch;
         _hideTopBar = AppPaths.HideTopBar;

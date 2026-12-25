@@ -30,6 +30,8 @@ public static class AppPaths
 
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
+    public const int DefaultBackgroundOpacity = 91;
+
     private class SettingsData
     {
         public string? LayoutPath { get; set; }
@@ -37,6 +39,7 @@ public static class AppPaths
         public bool MinimizeOnLaunch { get; set; }
         public bool ShowTaskbar { get; set; }
         public bool HideTopBar { get; set; }
+        public int BackgroundOpacity { get; set; } = DefaultBackgroundOpacity;
 
         /// <summary>The arguments typed last for a program, by its path.</summary>
         public Dictionary<string, string> Arguments { get; set; } = new();
@@ -129,6 +132,18 @@ public static class AppPaths
         {
             var data = ReadSettings();
             data.HideTopBar = value;
+            WriteSettings(data);
+        }
+    }
+
+    /// <summary>Settings > how much the background hides what is behind the menu, 0 to 100 percent.</summary>
+    public static int BackgroundOpacity
+    {
+        get => Math.Clamp(ReadSettings().BackgroundOpacity, 0, 100);
+        set
+        {
+            var data = ReadSettings();
+            data.BackgroundOpacity = Math.Clamp(value, 0, 100);
             WriteSettings(data);
         }
     }

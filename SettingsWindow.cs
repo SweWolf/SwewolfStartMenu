@@ -42,7 +42,51 @@ public class SettingsWindow : Window
         ToolTip = "The search box and the buttons above the tiles are invisible until you point at them. They also show while you search or All apps is open. Not recommended for touch screens."
     };
 
-    public SettingsWindow()
+    private readonly Slider _opacity = new()
+    {
+        Minimum = 0,
+        Maximum = 100,
+        Value = AppPaths.BackgroundOpacity,
+        IsSnapToTickEnabled = true,
+        TickFrequency = 1,
+        LargeChange = 10,
+        Width = 200,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private readonly TextBox _opacityText = new() { Width = 36, MaxLength = 3, TextAlignment = TextAlignment.Right, Margin = new Thickness(8, 0, 4, 0) };
+
+    /// <summary>The row for the background's opacity: a slider and the number, shown on the menu at once.</summary>
+    private StackPanel OpacityRow(Action<int> preview)
+    {
+        _opacityText.Text = ((int)_opacity.Value).ToString();
+        _opacity.ValueChanged += (_, _) =>
+        {
+            int value = (int)Math.Round(_opacity.Value);
+            if (!_opacityText.IsKeyboardFocused) _opacityText.Text = value.ToString();
+            preview(value);
+        };
+        _opacityText.TextChanged += (_, _) =>
+        {
+            if (_opacityText.IsKeyboardFocused && int.TryParse(_opacityText.Text, out int value) && value is >= 0 and <= 100)
+                _opacity.Value = value;
+        };
+        _opacityText.LostKeyboardFocus += (_, _) => _opacityText.Text = ((int)Math.Round(_opacity.Value)).ToString();
+
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 12, 0, 0),
+            ToolTip = $"How much the background hides what is behind the menu. 100% hides it completely. The default is {AppPaths.DefaultBackgroundOpacity}%."
+        };
+        row.Children.Add(new Label { Content = "Background _opacity:", Target = _opacityText, Padding = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(_opacity);
+        row.Children.Add(_opacityText);
+        row.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    public SettingsWindow(Action<int> previewOpacity)
     {
         Title = "Settings";
         SizeToContent = SizeToContent.WidthAndHeight;
@@ -58,6 +102,7 @@ public class SettingsWindow : Window
             AppPaths.MinimizeOnLaunch = _minimize.IsChecked == true;
             AppPaths.ShowTaskbar = _showTaskbar.IsChecked == true;
             AppPaths.HideTopBar = _hideTopBar.IsChecked == true;
+            AppPaths.BackgroundOpacity = (int)Math.Round(_opacity.Value);
             DialogResult = true;
         };
 
@@ -78,6 +123,7 @@ public class SettingsWindow : Window
         panel.Children.Add(new TextBlock { Text = "Screen", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 8) });
         panel.Children.Add(_showTaskbar);
         panel.Children.Add(_hideTopBar);
+        panel.Children.Add(OpacityRow(previewOpacity));
         panel.Children.Add(buttons);
         Content = panel;
     }
