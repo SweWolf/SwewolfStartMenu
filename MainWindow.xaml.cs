@@ -279,6 +279,7 @@ public partial class MainWindow : Window
             return;
         FindGroup(folder)?.Tiles.Remove(folder);
         SaveLayout();
+        OwnShortcuts.RemoveUnused(new[] { folder }, _layout);
     }
 
     private void OpenBookmarks(string path)
@@ -346,6 +347,7 @@ public partial class MainWindow : Window
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());
 
+        if (!_layout.IsReadOnly) menu.Items.Add(AddTileMenu());
         if (!_layout.IsReadOnly) AddItem(menu, "New group", (_, _) => AddGroup());
         if (!_layout.IsReadOnly) menu.Items.Add(new Separator());
         AddItem(menu, "New layout...", (_, _) => NewLayout());
@@ -370,6 +372,9 @@ public partial class MainWindow : Window
                 var pos = Mouse.GetPosition(panel);
                 (group, col, row) = (clicked, (int)(pos.X / panel.CellSize), (int)(pos.Y / panel.CellSize));
             }
+            // "Add tile" here puts the tile where the click was.
+            int add = menu.Items.IndexOf(menu.Items.OfType<MenuItem>().First(i => Equals(i.Header, "Add tile")));
+            menu.Items[add] = AddTileMenu(new Spot(group, col, row));
             menu.Items.Insert(menu.Items.IndexOf(menu.Items.OfType<MenuItem>().First(i => Equals(i.Header, "New group"))) + 1,
                 NewItem("New folder...", (_, _) => NewFolder(group, col, row)));
         }
@@ -600,6 +605,12 @@ public partial class MainWindow : Window
     {
         AddItem(menu, "Open", (_, _) => Launch(path));
         if (IsStoreApp(path)) return; // Store apps have neither an administrator mode nor a file location
+        if (OwnShortcuts.IsWebLink(path)) // a web address has no administrator mode either
+        {
+            AddItem(menu, "Open shortcut location", (_, _) => ShowInExplorer(path));
+            AddItem(menu, "Edit shortcut", (_, _) => EditShortcut(path));
+            return;
+        }
         AddItem(menu, "Run as administrator", (_, _) => Launch(path, asAdmin: true));
         if (IsShortcut(path))
         {
@@ -696,6 +707,15 @@ public partial class MainWindow : Window
 
     private void Group_DragOver(object sender, DragEventArgs e)
     {
+        if (OutsideTarget(sender, e) is { } o)
+        {
+            e.Effects = OutsideEffect(e);
+            o.Panel.SetGhost(o.Into != null
+                ? (o.Into.Col, o.Into.Row, o.Into.ColSpan, o.Into.RowSpan)
+                : (o.Spot.Col, o.Spot.Row, 2, 2));
+            e.Handled = true;
+            return;
+        }
         var target = DropTarget(sender, e);
         e.Effects = target != null ? DragDropEffects.Move : DragDropEffects.None;
         if (target is { } t)
@@ -715,6 +735,14 @@ public partial class MainWindow : Window
 
     private void Group_Drop(object sender, DragEventArgs e)
     {
+        if (OutsideTarget(sender, e) is { } o)
+        {
+            o.Panel.SetGhost(null);
+            e.Effects = OutsideEffect(e);
+            DropFromOutside(e.Data, o.Spot, o.Into);
+            e.Handled = true;
+            return;
+        }
         var target = DropTarget(sender, e);
         if (target is { } t)
         {
@@ -863,6 +891,7 @@ public partial class MainWindow : Window
             {
                 FindGroup(tile)?.Tiles.Remove(tile);
                 SaveLayout();
+                OwnShortcuts.RemoveUnused(new[] { tile }, _layout);
             });
         }
 
@@ -911,6 +940,8 @@ public partial class MainWindow : Window
                 SaveLayout();
             });
         }
+        var add = AddTileMenu(new Spot(group));
+        menu.Items.Add(add);
         AddItem(menu, "New group", (_, _) => AddGroup());
         var width = new MenuItem { Header = "Width" };
         foreach (int columns in new[] { 6, 8, 10, 12, 16, 20, 24, 32 })
@@ -954,6 +985,7 @@ public partial class MainWindow : Window
                 return;
             CurrentGroups.Remove(group);
             SaveLayout();
+            OwnShortcuts.RemoveUnused(group.Tiles, _layout);
         });
         ShowMenu(element, menu, e);
     }

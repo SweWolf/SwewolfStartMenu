@@ -25,6 +25,9 @@ public static class AppPaths
     /// <summary>Copies of the icons chosen for folders.</summary>
     public static string FolderIconsFolder { get; } = System.IO.Path.Combine(DataFolder, "FolderIcons");
 
+    /// <summary>The shortcuts of the tiles the user added.</summary>
+    public static string ShortcutsFolder { get; } = System.IO.Path.Combine(DataFolder, "Shortcuts");
+
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
     private class SettingsData

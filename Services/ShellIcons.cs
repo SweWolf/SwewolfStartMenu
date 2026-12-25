@@ -28,6 +28,17 @@ public static class ShellIcons
         return !string.IsNullOrEmpty(path) && Cache.TryGetValue((path, size), out icon);
     }
 
+    /// <summary>Drops the icons kept for a file that has been written again.</summary>
+    public static void Forget(string path)
+    {
+        foreach (var key in Cache.Keys.Where(k => string.Equals(k.Item1, path, StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            Cache.TryRemove(key, out _);
+            try { System.IO.File.Delete(CacheFile(key.Item1, key.Item2)); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     // ---------- Loading in the background ----------
     // The shell wants its icons from a thread with the STA apartment model, so the workers are our own threads.
 
