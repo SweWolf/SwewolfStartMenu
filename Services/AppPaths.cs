@@ -28,6 +28,9 @@ public static class AppPaths
     /// <summary>The shortcuts of the tiles the user added.</summary>
     public static string ShortcutsFolder { get; } = System.IO.Path.Combine(DataFolder, "Shortcuts");
 
+    /// <summary>Copies of the Windows shortcuts that tiles point to, in case they are removed.</summary>
+    public static string ShortcutBackupsFolder { get; } = System.IO.Path.Combine(DataFolder, "ShortcutBackups");
+
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
     public const int DefaultBackgroundOpacity = 90;

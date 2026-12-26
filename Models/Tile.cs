@@ -30,6 +30,10 @@ public class Tile : INotifyPropertyChanged
     /// <summary>The shortcut (.lnk), program, folder or shell:AppsFolder path to start.</summary>
     public string Path { get; set; } = "";
 
+    /// <summary>What is really started and shown: <see cref="Path"/>, or the kept copy of a shortcut that is gone.</summary>
+    [JsonIgnore]
+    public string EffectivePath => ShortcutBackups.Resolve(Path);
+
     /// <summary>Not a tile to click but a title placed on the grid, above the tiles it names.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsHeading { get; init; }
@@ -157,7 +161,7 @@ public class Tile : INotifyPropertyChanged
         {
             if (IsFolder || !AppPaths.ShowTileComment) return Name;
             if (Url != null) return Name + "\n\n" + (Url.Length > 120 ? Url[..120] + "..." : Url);
-            _comment ??= ShortcutInfo.Comment(Path);
+            _comment ??= ShortcutInfo.Comment(EffectivePath);
             // No comment, or one that only repeats the name: show just the name. Otherwise a blank line between.
             bool same = string.Equals(_comment, Name.Trim(), StringComparison.OrdinalIgnoreCase);
             return _comment.Length == 0 || same ? Name : Name + "\n\n" + _comment;
@@ -176,14 +180,15 @@ public class Tile : INotifyPropertyChanged
             if (FixedIcon != null) return FixedIcon;
             if (IsFolder) return _ownIcon; // without one, a folder shows the icons of its tiles instead
 
-            if (ShellIcons.TryGetLoaded(Path, 128, out var icon)) return icon;
+            string path = EffectivePath;
+            if (ShellIcons.TryGetLoaded(path, 128, out var icon)) return icon;
 
             // Not loaded yet: the tile is shown without its picture now, and the picture follows from a background thread.
             if (!_iconRequested)
             {
                 _iconRequested = true;
                 var dispatcher = System.Windows.Application.Current.Dispatcher;
-                ShellIcons.LoadInBackground(Path, 128, () => dispatcher.BeginInvoke(() => Raise(nameof(Icon))));
+                ShellIcons.LoadInBackground(path, 128, () => dispatcher.BeginInvoke(() => Raise(nameof(Icon))));
             }
             return null;
         }

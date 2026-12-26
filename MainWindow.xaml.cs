@@ -187,8 +187,15 @@ public partial class MainWindow : Window
         foreach (var group in AllGroups()) moved |= TileGrid.Normalize(group);
 
         ShowScreen(null);
+        KeepShortcutCopies();
         AppPaths.SaveLayoutPath(layout.FilePath);
         if (moved && !string.IsNullOrEmpty(layout.FilePath)) SaveLayout();
+    }
+
+    private void KeepShortcutCopies()
+    {
+        if (_layout.IsReadOnly) return;
+        foreach (var tile in AllGroups().SelectMany(g => g.Tiles)) ShortcutBackups.Keep(tile.Path);
     }
 
     // ---------- Screens: the main one, and one for each folder ----------
@@ -332,6 +339,7 @@ public partial class MainWindow : Window
     private void SaveLayout()
     {
         if (_layout.IsReadOnly) return;
+        KeepShortcutCopies();
         try { _layout.Save(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -733,7 +741,7 @@ public partial class MainWindow : Window
         if (!click || tile!.IsHeading) return;
         if (tile!.IsFolder) OpenFolder(tile);
         else if (tile.Url != null) OpenBookmark(tile.Url);
-        else Launch(tile.Path);
+        else Launch(tile.EffectivePath);
     }
 
     /// <summary>
@@ -905,7 +913,7 @@ public partial class MainWindow : Window
         }
 
         if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
-        else AddProgramItems(menu, tile.Name, tile.Path);
+        else AddProgramItems(menu, tile.Name, tile.EffectivePath);
         menu.Items.Add(new Separator());
         AddItem(menu, "Rename...", (_, _) =>
         {
