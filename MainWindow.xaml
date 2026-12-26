@@ -112,7 +112,7 @@
     </Window.Resources>
 
     <!-- Right-click on the empty background (tiles, groups and list items handle their own menus first) -->
-    <Grid x:Name="Board" Background="#E8101822" ContextMenuOpening="Background_ContextMenuOpening"
+    <Grid x:Name="Board" Background="#E6101822" ContextMenuOpening="Background_ContextMenuOpening"
           MouseLeftButtonDown="Background_MouseLeftButtonDown">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

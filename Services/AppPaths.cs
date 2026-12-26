@@ -30,7 +30,7 @@ public static class AppPaths
 
     private static string SettingsFile => System.IO.Path.Combine(DataFolder, "settings.json");
 
-    public const int DefaultBackgroundOpacity = 91;
+    public const int DefaultBackgroundOpacity = 90;
 
     private class SettingsData
     {
