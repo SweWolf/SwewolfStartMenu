@@ -169,7 +169,7 @@ public partial class MainWindow : Window
     private void ApplyScan(List<AppEntry> found)
     {
         bool same = found.Count == _apps.Count
-            && found.Zip(_apps).All(p => p.First.Name == p.Second.Name && p.First.Path == p.Second.Path);
+            && found.Zip(_apps).All(p => p.First.Name == p.Second.Name && p.First.Path == p.Second.Path && p.First.Detail == p.Second.Detail);
         if (same) return;
 
         _apps.Clear();

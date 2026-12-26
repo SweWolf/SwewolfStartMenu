@@ -46,7 +46,7 @@ public static class LayoutStore
     public static StartLayout CreateDefault(List<AppEntry> apps)
     {
         var group = new TileGroup { Title = "Programs" };
-        foreach (var app in apps.Where(a => a.IsTopLevel).Take(12))
+        foreach (var app in apps.Where(a => a.IsTopLevel).DistinctBy(a => a.Name).Take(12))
             group.Tiles.Add(new Tile { Name = app.Name, Path = app.Path, Size = TileSize.Medium });
 
         var layout = new StartLayout { Name = "Default" };

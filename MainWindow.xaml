@@ -347,12 +347,21 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="{Binding Icon}" Width="32" Height="32" Margin="0,0,14,0"
+                        <DockPanel x:Name="row" Background="Transparent" ToolTip="{Binding Tip}">
+                            <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="32" Height="32" Margin="0,0,14,0"
                                    RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" FontSize="15"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" FontSize="15"/>
+                                <TextBlock x:Name="detail" Text="{Binding Detail}" Foreground="{StaticResource TextBrush}"
+                                           Opacity="0.6" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Detail}" Value="{x:Null}">
+                                <Setter TargetName="detail" Property="Visibility" Value="Collapsed"/>
+                                <Setter TargetName="row" Property="ToolTipService.IsEnabled" Value="False"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>

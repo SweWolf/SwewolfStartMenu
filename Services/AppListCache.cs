@@ -14,6 +14,8 @@ public static class AppListCache
         public string Name { get; set; } = "";
         public string Path { get; set; } = "";
         public bool IsTopLevel { get; set; }
+        public string? Detail { get; set; }
+        public string? Tip { get; set; }
     }
 
     private static string CacheFile => System.IO.Path.Combine(AppPaths.CacheFolder, "apps.json");
@@ -26,7 +28,7 @@ public static class AppListCache
             var items = JsonSerializer.Deserialize<List<Item>>(File.ReadAllText(CacheFile));
             return items?
                 .Where(i => i.Name.Length > 0 && i.Path.Length > 0)
-                .Select(i => new AppEntry { Name = i.Name, Path = i.Path, IsTopLevel = i.IsTopLevel })
+                .Select(i => new AppEntry { Name = i.Name, Path = i.Path, IsTopLevel = i.IsTopLevel, Detail = i.Detail, Tip = i.Tip })
                 .ToList() ?? new List<AppEntry>();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -40,7 +42,7 @@ public static class AppListCache
         try
         {
             Directory.CreateDirectory(AppPaths.CacheFolder);
-            var items = apps.Select(a => new Item { Name = a.Name, Path = a.Path, IsTopLevel = a.IsTopLevel });
+            var items = apps.Select(a => new Item { Name = a.Name, Path = a.Path, IsTopLevel = a.IsTopLevel, Detail = a.Detail, Tip = a.Tip });
             string temp = CacheFile + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(items));
             File.Move(temp, CacheFile, overwrite: true);
