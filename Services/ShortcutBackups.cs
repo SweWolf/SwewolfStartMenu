@@ -39,7 +39,7 @@ public static class ShortcutBackups
     }
 
     private static bool IsForeignShortcut(string path) =>
-        path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
+        (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || OwnShortcuts.IsWebLink(path)) &&
         !string.Equals(Path.GetDirectoryName(path), AppPaths.ShortcutsFolder, StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(Path.GetDirectoryName(path), AppPaths.ShortcutBackupsFolder, StringComparison.OrdinalIgnoreCase);
 
@@ -48,11 +48,12 @@ public static class ShortcutBackups
     {
         byte[] hash = System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(path.ToLowerInvariant()));
         return Path.Combine(AppPaths.ShortcutBackupsFolder,
-            $"{Path.GetFileNameWithoutExtension(path)} [{Convert.ToHexString(hash, 0, 4)}].lnk");
+            $"{Path.GetFileNameWithoutExtension(path)} [{Convert.ToHexString(hash, 0, 4)}]{Path.GetExtension(path)}");
     }
 
     private static bool TargetExists(string link)
     {
+        if (OwnShortcuts.IsWebLink(link)) return true; // an address, nothing to look for on disk
         try
         {
             dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;

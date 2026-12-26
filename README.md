@@ -7,7 +7,7 @@ A full-screen tile start menu for Windows, in the style of the Windows 10 Start 
 - Always full screen, with tiles in groups (Small, Medium, Wide and Large)
 - Group titles are optional: right-click a title for Remove title, Delete group but keep its tiles, Width and more
 - Drag tiles to any free spot on the grid (gaps stay, and a ghost outline shows where the tile will land). Groups have a saved width that grows when you drop a tile near the right edge; set it in the group title menu under Width. Right-click a tile, a group title, a row in the app list or the empty background for commands such as Run as administrator, Open file location, Rename, Size, Color and Unpin
-- **All apps** list (Start Menu shortcuts and Store apps) and type-to-search, with "Pin to Start" in the right-click menu
+- **All apps** list (Start Menu and desktop shortcuts, and Store apps) and type-to-search, with "Pin to Start" in the right-click menu
 - Your own tiles: **Add tile** (right-click the background or a group title) for a program or file, a folder or a website, or drag them in from Windows Explorer or a browser. Their shortcuts are kept in `Shortcuts` beside the layouts
 - **Run with arguments...** in the right-click menu of a program starts it with arguments you type; the last ones are remembered
 - **Add title here...** (right-click an empty spot in a group) puts a title on the grid, above the tiles it names; drag it like a tile

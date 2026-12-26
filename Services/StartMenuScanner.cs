@@ -41,11 +41,40 @@ public static class StartMenuScanner
             }
         }
 
+        // Shortcuts on the desktop (yours and the one all users share), not in folders there. After the Start Menu:
+        // a program that is in both is listed once, with the Start Menu's shortcut.
+        var desktops = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory)
+        };
+        foreach (string file in desktops.Where(d => !string.IsNullOrEmpty(d) && Directory.Exists(d)).SelectMany(DesktopShortcuts))
+        {
+            string name = System.IO.Path.GetFileNameWithoutExtension(file);
+            if (name.Contains("uninstall", StringComparison.OrdinalIgnoreCase)) continue;
+            byName.TryAdd(name, new AppEntry { Name = name, Path = file });
+        }
+
         // Store apps (Notepad, Calculator, Settings...) have no shortcut files
         foreach (var store in StoreApps.Enumerate())
             byName.TryAdd(store.Name, store);
 
         return byName.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Shortcuts to programs and files (.lnk), and to web addresses and Steam games (.url).</summary>
+    private static IEnumerable<string> DesktopShortcuts(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder)
+                .Where(f => f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<string>();
+        }
     }
 
     private static IEnumerable<string> EnumerateShortcuts(string root)
