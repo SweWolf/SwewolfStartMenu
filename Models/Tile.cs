@@ -51,7 +51,14 @@ public class Tile : INotifyPropertyChanged
 
     /// <summary>The largest the icon is drawn. Small pictures (sites' icons) are not stretched to the usual size.</summary>
     [JsonIgnore]
-    public double IconSize { get; init; } = 64;
+    public double IconSize
+    {
+        get => _siteIconSize ?? _iconSize;
+        init => _iconSize = value;
+    }
+
+    private readonly double _iconSize = 64;
+    private double? _siteIconSize;
 
     /// <summary>For a folder tile: the groups on its screen. Null for an ordinary tile (which has a Path instead).</summary>
     public ObservableCollection<TileGroup>? Folder { get; set; }
@@ -181,6 +188,8 @@ public class Tile : INotifyPropertyChanged
             if (IsFolder) return _ownIcon; // without one, a folder shows the icons of its tiles instead
 
             string path = EffectivePath;
+            // A website: the site's own icon once it is there, until then what Windows shows for such a shortcut.
+            if (OwnShortcuts.IsWebLink(path) && SiteIcon(path) is ImageSource siteIcon) return siteIcon;
             if (ShellIcons.TryGetLoaded(path, 128, out var icon)) return icon;
 
             // Not loaded yet: the tile is shown without its picture now, and the picture follows from a background thread.
@@ -195,6 +204,28 @@ public class Tile : INotifyPropertyChanged
     }
 
     private bool _iconRequested;
+    private bool _siteIconAwaited;
+
+    private ImageSource? SiteIcon(string path)
+    {
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        bool wait = !_siteIconAwaited;
+        _siteIconAwaited = true;
+        var image = SiteIcons.Get(path, () =>
+        {
+            if (wait) dispatcher.BeginInvoke(() => Raise(nameof(Icon)));
+        });
+        if (image == null) return null;
+
+        // A small icon stretched to the usual size would be a blur.
+        double size = image.PixelWidth >= 64 ? 64 : image.PixelWidth >= 32 ? 48 : 32;
+        if (_siteIconSize != size)
+        {
+            _siteIconSize = size;
+            dispatcher.BeginInvoke(() => Raise(nameof(IconSize)));
+        }
+        return image;
+    }
 
     private static readonly Brush DefaultBrush = MakeDefaultBrush();
 
