@@ -57,9 +57,12 @@ public static class OwnShortcuts
         return path;
     }
 
-    /// <summary>The name a tile gets for a file or folder.</summary>
+    /// <summary>The name a tile gets for a file or folder: a program's own name for itself, otherwise the file's.</summary>
     public static string NameFor(string source)
     {
+        if (source.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(source) &&
+            ProgramNames.For(source) is string program)
+            return program;
         string trimmed = Path.TrimEndingDirectorySeparator(source);
         string name = Directory.Exists(source) ? Path.GetFileName(trimmed) : Path.GetFileNameWithoutExtension(trimmed);
         if (name.Length > 0) return name;
