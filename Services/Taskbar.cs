@@ -40,6 +40,24 @@ public static class Taskbar
         return processId != (uint)Environment.ProcessId;
     }
 
+    /// <summary>True while a mouse button is held down, in any program.</summary>
+    public static bool MouseButtonIsDown() => GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0; // left, right
+
+    public static bool MouseIsOver(Window window)
+    {
+        if (!GetCursorPos(out var cursor)) return false;
+        var point = window.PointFromScreen(new Point(cursor.X, cursor.Y));
+        return point.X >= 0 && point.Y >= 0 && point.X < window.ActualWidth && point.Y < window.ActualHeight;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    private struct CursorPoint { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out CursorPoint point);
+
     private const uint GetState = 4, GetTaskbarPos = 5;
     private const long AutoHide = 1;
 

@@ -35,6 +35,9 @@ public static class AppPaths
 
     public const int DefaultBackgroundOpacity = 90;
 
+    /// <summary>The narrowest the menu can be set to, in percent of the screen.</summary>
+    public const int MinMenuWidth = 50;
+
     private class SettingsData
     {
         public string? LayoutPath { get; set; }
@@ -43,6 +46,8 @@ public static class AppPaths
         public bool ShowTaskbar { get; set; }
         public bool HideTopBar { get; set; }
         public int BackgroundOpacity { get; set; } = DefaultBackgroundOpacity;
+
+        public int MenuWidth { get; set; } = 100;
 
         /// <summary>The arguments typed last for a program, by its path.</summary>
         public Dictionary<string, string> Arguments { get; set; } = new();
@@ -147,6 +152,18 @@ public static class AppPaths
         {
             var data = ReadSettings();
             data.BackgroundOpacity = Math.Clamp(value, 0, 100);
+            WriteSettings(data);
+        }
+    }
+
+    /// <summary>Settings > how wide the menu is, in percent of the screen. It stays at the left edge.</summary>
+    public static int MenuWidth
+    {
+        get => Math.Clamp(ReadSettings().MenuWidth, MinMenuWidth, 100);
+        set
+        {
+            var data = ReadSettings();
+            data.MenuWidth = Math.Clamp(value, MinMenuWidth, 100);
             WriteSettings(data);
         }
     }

@@ -83,13 +83,19 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Always full screen: the whole primary screen, or (Settings) all of it but the taskbar.</summary>
-    private void FillScreen()
+    private void FillScreen() => FillScreen(AppPaths.MenuWidth);
+
+    /// <summary>
+    /// The whole primary screen, or (Settings) all of it but the taskbar, or only the left part of it: so many percent
+    /// of the width, but never too narrow for the search box and the buttons.
+    /// </summary>
+    private void FillScreen(int widthPercent)
     {
+        const double topBarNeeds = 840;
         var area = Taskbar.MenuArea(AppPaths.ShowTaskbar);
         Left = area.Left;
         Top = area.Top;
-        Width = area.Width;
+        Width = Math.Max(Math.Round(area.Width * widthPercent / 100), Math.Min(area.Width, topBarNeeds));
         Height = area.Height;
     }
 
@@ -110,20 +116,42 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// With the taskbar showing, the user can go to another program from there. The menu is topmost and would
-    /// hide it, so it gets out of the way, like after starting a program. Its own dialogs don't count.
+    /// With the taskbar showing, or the menu narrower than the screen, the user can go to another program. The menu
+    /// is topmost and would hide it, so it gets out of the way, like after starting a program. Its own dialogs don't
+    /// count.
     /// </summary>
     private void Window_Deactivated(object? sender, EventArgs e)
     {
-        if (!AppPaths.ShowTaskbar) return;
+        if (!AppPaths.ShowTaskbar && AppPaths.MenuWidth >= 100) return;
+        LeaveWhenAnotherProgramIsUsed();
+    }
 
+    private void LeaveWhenAnotherProgramIsUsed()
+    {
         // Looked at a moment later, when Windows has decided which window comes to the front.
         Dispatcher.BeginInvoke(() =>
         {
-            if (!_closing && !_propertiesOpen && !IsActive && WindowState != WindowState.Minimized &&
-                Taskbar.AnotherProgramIsInFront())
-                LeaveMenu();
+            if (_closing || _propertiesOpen || IsActive || WindowState == WindowState.Minimized ||
+                !Taskbar.AnotherProgramIsInFront())
+                return;
+
+            // A held button can be the start of dragging something from that program onto the menu: wait for the release.
+            if (Taskbar.MouseButtonIsDown()) AfterMouseRelease();
+            else LeaveMenu();
         }, DispatcherPriority.Background);
+    }
+
+    private void AfterMouseRelease()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) =>
+        {
+            if (Taskbar.MouseButtonIsDown()) return;
+            timer.Stop();
+            // Released over the menu: something was dropped on it (or nearly), so it stays.
+            if (!Taskbar.MouseIsOver(this)) LeaveWhenAnotherProgramIsUsed();
+        };
+        timer.Start();
     }
 
     /// <summary>
@@ -1237,15 +1265,15 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new SettingsWindow(ApplyOpacity) { Owner = this };
+        var window = new SettingsWindow(ApplyOpacity, FillScreen) { Owner = this };
         bool ok = window.ShowDialog() == true;
-        ApplyOpacity(AppPaths.BackgroundOpacity); // the saved value: the preview is undone on Cancel
+        ApplyOpacity(AppPaths.BackgroundOpacity); // the saved values: the previews are undone on Cancel
+        FillScreen();
         if (!ok) return;
 
         ShowInTaskbar = AppPaths.MinimizeOnLaunch;
         _hideTopBar = AppPaths.HideTopBar;
         UpdateTopBar();
-        FillScreen();
         Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded); // the number of visible rows may differ
 
         // The tooltips may show something different now.
