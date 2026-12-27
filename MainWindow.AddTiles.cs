@@ -1,6 +1,8 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using SwewolfStartMenu.Controls;
 using SwewolfStartMenu.Models;
@@ -8,18 +10,27 @@ using SwewolfStartMenu.Services;
 
 namespace SwewolfStartMenu;
 
-/// <summary>Adding the user's own tiles: from the "Add tile" menu, or dragged in from another program.</summary>
+/// <summary>Adding the user's own tiles: from the "Add tile" menu, pasted, or dragged in from another program.</summary>
 public partial class MainWindow
 {
     /// <summary>Where a new tile goes. Without a group: the first one on the screen that is shown.</summary>
     private readonly record struct Spot(TileGroup? Group = null, int Col = -1, int Row = -1);
 
-    private MenuItem AddTileMenu(Spot spot = default)
+    /// <summary>No particular place: the first free one. (Not <c>default</c>, which is the top left corner.)</summary>
+    private static readonly Spot Anywhere = new(null, -1, -1);
+
+    private MenuItem AddTileMenu(Spot? at = null)
     {
+        var spot = at ?? Anywhere;
         var menu = new MenuItem { Header = "Add tile" };
         menu.Items.Add(NewItem("Program or file...", (_, _) => AddFileTile(spot)));
         menu.Items.Add(NewItem("Folder...", (_, _) => AddFolderTile(spot)));
         menu.Items.Add(NewItem("Website...", (_, _) => AddWebsiteTile(spot)));
+        menu.Items.Add(new Separator());
+        var paste = NewItem("Paste from clipboard", (_, _) => PasteTiles(spot));
+        paste.InputGestureText = "Ctrl+V";
+        paste.IsEnabled = Pasteable().Count > 0;
+        menu.Items.Add(paste);
         return menu;
     }
 
@@ -97,6 +108,98 @@ public partial class MainWindow
         }
     }
 
+    // ---------- Pasted ----------
+
+    /// <summary>One thing to make a tile of: a file or folder, or a web address.</summary>
+    private readonly record struct Pasted(string? File, Uri? Address);
+
+    /// <summary>
+    /// What on the clipboard can become tiles: copied files and folders, or text that is nothing but full paths that
+    /// exist or web addresses, one per line. Empty for anything else.
+    /// </summary>
+    private static List<Pasted> Pasteable()
+    {
+        try
+        {
+            return Pasteable(Clipboard.GetDataObject());
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            return new List<Pasted>(); // another program is holding the clipboard
+        }
+    }
+
+    private static List<Pasted> Pasteable(IDataObject? data)
+    {
+        var result = new List<Pasted>();
+        if (data?.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            result.AddRange(files.Select(f => new Pasted(f, null)));
+            return result;
+        }
+        if (data?.GetData(DataFormats.UnicodeText) is not string text || text.Length > 20_000) return result;
+
+        foreach (string line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string item = line.Trim('"').Trim(); // Explorer's "Copy as path" puts quotes around it
+            bool web = !item.Any(char.IsWhiteSpace) &&
+                       (item.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                        item.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                        item.StartsWith("www.", StringComparison.OrdinalIgnoreCase));
+            if (web && WebAddress(item) is Uri address)
+            {
+                result.Add(new Pasted(null, address));
+                continue;
+            }
+            if (item.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(item, UriKind.Absolute, out var local))
+                item = local.LocalPath;
+            item = Environment.ExpandEnvironmentVariables(item);
+            if (Path.IsPathFullyQualified(item) && (File.Exists(item) || Directory.Exists(item)))
+                result.Add(new Pasted(item, null));
+            else
+                return new List<Pasted>(); // some other text: leave it all alone
+        }
+        return result;
+    }
+
+    /// <summary>Makes tiles of what is on the clipboard. False when there is nothing to make one of.</summary>
+    private bool PasteTiles(Spot spot)
+    {
+        var items = Pasteable();
+        foreach (var item in items)
+        {
+            if (item.Address != null) AddWebTile(item.Address, SiteName(item.Address), spot);
+            else AddPathTile(item.File!, spot);
+            spot = spot with { Col = -1, Row = -1 };
+        }
+        return items.Count > 0;
+    }
+
+    /// <summary>
+    /// Ctrl+V adds tiles only where it can't mean pasting text: not in a group title, and in the search box only
+    /// while that is empty.
+    /// </summary>
+    private bool CanPasteTiles() =>
+        !_layout.IsReadOnly && TilesScroll.IsVisible && AllAppsButton.IsChecked != true &&
+        (Keyboard.FocusedElement is not TextBox box || (box == SearchBox && SearchBox.Text.Length == 0));
+
+    /// <summary>The place in a group that the mouse points at, else the default place.</summary>
+    private static Spot SpotUnderMouse()
+    {
+        var element = Mouse.DirectlyOver as DependencyObject;
+        while (element is Visual && element is not TilePanel) element = VisualTreeHelper.GetParent(element);
+        return element is TilePanel { DataContext: TileGroup group } panel ? SpotAt(group, panel, Mouse.GetPosition(panel)) : Anywhere;
+    }
+
+    /// <summary>Where a tile of the usual size goes when put at this point of a group.</summary>
+    private static Spot SpotAt(TileGroup group, TilePanel panel, Point pos)
+    {
+        int col = Math.Clamp((int)Math.Round(pos.X / panel.CellSize) - 1, 0, TileGrid.MaxColumns - 2);
+        int row = Math.Max((int)Math.Round(pos.Y / panel.CellSize) - 1, 0);
+        if (TileGrid.MaxRows > 0) row = Math.Min(row, Math.Max(TileGrid.MaxRows - 2, 0));
+        return new Spot(group, col, row);
+    }
+
     // ---------- Dragged in from another program ----------
 
     /// <summary>Files from Windows Explorer or the desktop, or a web address from a browser.</summary>
@@ -155,13 +258,10 @@ public partial class MainWindow
             return null;
 
         var pos = e.GetPosition(panel);
-        int col = Math.Clamp((int)Math.Round(pos.X / panel.CellSize) - 1, 0, TileGrid.MaxColumns - 2);
-        int row = Math.Max((int)Math.Round(pos.Y / panel.CellSize) - 1, 0);
-        if (TileGrid.MaxRows > 0) row = Math.Min(row, Math.Max(TileGrid.MaxRows - 2, 0));
         var into = group.Tiles.FirstOrDefault(t => t.IsFolder && t.Col >= 0 &&
             pos.X / panel.CellSize >= t.Col && pos.X / panel.CellSize < t.Col + t.ColSpan &&
             pos.Y / panel.CellSize >= t.Row && pos.Y / panel.CellSize < t.Row + t.RowSpan);
-        return (new Spot(group, col, row), panel, into);
+        return (SpotAt(group, panel, pos), panel, into);
     }
 
     // Outside the groups: the tile goes to the first free place of the first group.
@@ -176,7 +276,7 @@ public partial class MainWindow
         if (!_layout.IsReadOnly && IsFromOutside(e.Data))
         {
             var data = e.Data;
-            Dispatcher.BeginInvoke(() => DropFromOutside(data, default, null));
+            Dispatcher.BeginInvoke(() => DropFromOutside(data, Anywhere, null));
         }
         e.Handled = true;
     }

@@ -11,6 +11,7 @@ A full-screen tile start menu for Windows, in the style of the Windows 10 Start 
 - Your own tiles: **Add tile** (right-click the background or a group title) for a program or file, a folder or a website, or drag them in from Windows Explorer or a browser. Their shortcuts are kept in `Shortcuts` beside the layouts
 - **Run with arguments...** in the right-click menu of a program starts it with arguments you type; the last ones are remembered
 - **Add title here...** (right-click an empty spot in a group) puts a title on the grid, above the tiles it names; drag it like a tile
+- **Paste** with Ctrl+V (or Add tile > Paste from clipboard): copied files and shortcuts, or a path or web address as text
 - **Menu width** in Settings: cover only the left part of the screen, from 50 to 100%
 - **Background opacity** in Settings: how much of what is behind the menu shows through. Texts and buttons stay readable at low values
 - A pinned program keeps working if its Start menu shortcut is deleted: the menu keeps a backup copy

@@ -1297,7 +1297,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && CanPasteTiles() && PasteTiles(SpotUnderMouse()))
+        {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
             else if (AllAppsButton.IsChecked == true) { AllAppsButton.IsChecked = false; UpdateAllAppsVisibility(); }
