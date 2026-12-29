@@ -19,6 +19,7 @@ A full-screen tile start menu for Windows, in the style of the Windows 10 Start 
 - A pinned program keeps working if its Start menu shortcut is deleted: the menu keeps a backup copy
 - Several layouts: each layout is one JSON file. Switch with **Layout**, or open a layout file from anywhere
 - **Control Panel** in the Layout menu: the items of the Windows Control Panel as tiles, grouped by category (read from Windows, so they are what your computer has)
+- **Windows Settings** in the Layout menu: the main pages of Settings as tiles, grouped as in its left menu
 
 ## Files
 

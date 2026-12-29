@@ -92,7 +92,7 @@ public static class ControlPanel
     }
 
     /// <summary>Medium tiles in alphabetical order, four across (more when they would not fit on the screen).</summary>
-    private static void AddGroup(ObservableCollection<TileGroup> groups, string title, IEnumerable<Tile> items, int cellRows)
+    internal static void AddGroup(ObservableCollection<TileGroup> groups, string title, IEnumerable<Tile> items, int cellRows)
     {
         var tiles = items.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (tiles.Count == 0) return;

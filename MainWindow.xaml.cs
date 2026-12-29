@@ -376,10 +376,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OpenWindowsSettings() => ShowLayout(WindowsSettings.Load(CellRows));
+
     /// <summary>Makes a layout that is not from a file again.</summary>
     private void ReopenReadOnly()
     {
         if (_layout.FilePath == ControlPanel.LayoutPath) OpenControlPanel();
+        else if (_layout.FilePath == WindowsSettings.LayoutPath) OpenWindowsSettings();
         else OpenBookmarks(_layout.FilePath);
     }
 
@@ -446,6 +449,14 @@ public partial class MainWindow : Window
         };
         controlPanel.Click += (_, _) => OpenControlPanel();
         menu.Items.Add(controlPanel);
+        var windowsSettings = new MenuItem
+        {
+            Header = WindowsSettings.Name,
+            IsCheckable = true,
+            IsChecked = _layout.FilePath == WindowsSettings.LayoutPath
+        };
+        windowsSettings.Click += (_, _) => OpenWindowsSettings();
+        menu.Items.Add(windowsSettings);
         menu.Items.Add(new Separator());
 
         if (!_layout.IsReadOnly) menu.Items.Add(AddTileMenu());
@@ -936,7 +947,7 @@ public partial class MainWindow : Window
         if (_layout.IsReadOnly)
         {
             if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
-            else if (tile.Url == null) AddItem(menu, "Open", (_, _) => Launch(tile.Path)); // a Control Panel item
+            else if (tile.Url == null) AddItem(menu, "Open", (_, _) => Launch(tile.Path)); // a Control Panel or Settings item
             else
             {
                 AddItem(menu, "Open", (_, _) => OpenBookmark(tile.Url!));
@@ -1249,7 +1260,7 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
         AddProgramItems(menu, app.Name, app.Path);
-        if (_layout.IsReadOnly) // nothing can be pinned among the bookmarks or in the Control Panel
+        if (_layout.IsReadOnly) // nothing can be pinned in a layout made from something else
         {
             ShowMenu(element, menu, e);
             return;
