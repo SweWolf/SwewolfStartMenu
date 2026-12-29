@@ -171,7 +171,7 @@ public partial class MainWindow : Window
         TileGrid.MaxRows = rows;
         if (_layout.IsReadOnly)
         {
-            OpenBookmarks(_layout.FilePath); // made to fit the screen, so made again
+            ReopenReadOnly(); // made to fit the screen, so made again
             return;
         }
         bool moved = false;
@@ -355,13 +355,32 @@ public partial class MainWindow : Window
         OwnShortcuts.RemoveUnused(new[] { folder }, _layout);
     }
 
+    /// <summary>How many rows of cells a layout made from something else is laid out for.</summary>
+    private static int CellRows => TileGrid.MaxRows > 0 ? TileGrid.MaxRows : 12;
+
     private void OpenBookmarks(string path)
     {
-        try { ShowLayout(BrowserBookmarks.Load(path, TileGrid.MaxRows > 0 ? TileGrid.MaxRows : 12)); }
+        try { ShowLayout(BrowserBookmarks.Load(path, CellRows)); }
         catch (InvalidDataException ex)
         {
             ShowMessage($"The bookmarks could not be read:\n{ex.Message}", MessageBoxImage.Warning);
         }
+    }
+
+    private void OpenControlPanel()
+    {
+        try { ShowLayout(ControlPanel.Load(CellRows)); }
+        catch (InvalidDataException ex)
+        {
+            ShowMessage($"The Control Panel could not be read:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Makes a layout that is not from a file again.</summary>
+    private void ReopenReadOnly()
+    {
+        if (_layout.FilePath == ControlPanel.LayoutPath) OpenControlPanel();
+        else OpenBookmarks(_layout.FilePath);
     }
 
     private void SaveLayout()
@@ -419,7 +438,15 @@ public partial class MainWindow : Window
             item.Click += (_, _) => OpenBookmarks(path);
             menu.Items.Add(item);
         }
-        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+        var controlPanel = new MenuItem
+        {
+            Header = ControlPanel.Name,
+            IsCheckable = true,
+            IsChecked = _layout.FilePath == ControlPanel.LayoutPath
+        };
+        controlPanel.Click += (_, _) => OpenControlPanel();
+        menu.Items.Add(controlPanel);
+        menu.Items.Add(new Separator());
 
         if (!_layout.IsReadOnly) menu.Items.Add(AddTileMenu());
         if (!_layout.IsReadOnly) AddItem(menu, "New group", (_, _) => AddGroup());
@@ -580,7 +607,7 @@ public partial class MainWindow : Window
         UpdateAllAppsVisibility();
         Activate();
         SearchBox.Focus();
-        if (_layout.IsReadOnly) OpenBookmarks(_layout.FilePath); // bookmarks may have been added meanwhile
+        if (_layout.IsReadOnly) ReopenReadOnly(); // bookmarks may have been added meanwhile
         StartBackgroundScan(); // programs may have been installed meanwhile; the list updates only if something changed
     }
 
@@ -909,6 +936,7 @@ public partial class MainWindow : Window
         if (_layout.IsReadOnly)
         {
             if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
+            else if (tile.Url == null) AddItem(menu, "Open", (_, _) => Launch(tile.Path)); // a Control Panel item
             else
             {
                 AddItem(menu, "Open", (_, _) => OpenBookmark(tile.Url!));
@@ -1221,7 +1249,7 @@ public partial class MainWindow : Window
 
         var menu = new ContextMenu();
         AddProgramItems(menu, app.Name, app.Path);
-        if (_layout.IsReadOnly) // nothing can be pinned among the bookmarks
+        if (_layout.IsReadOnly) // nothing can be pinned among the bookmarks or in the Control Panel
         {
             ShowMenu(element, menu, e);
             return;

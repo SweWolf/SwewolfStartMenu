@@ -153,7 +153,9 @@ public static class ShellIcons
             source.Freeze();
             return TrimTransparentBorder(source);
         }
-        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidCastException)
+        // An item that is gone comes as FileNotFoundException, not as a COMException. Uncaught, it would end the program.
+        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidCastException
+                                       or System.IO.IOException or UnauthorizedAccessException)
         {
             return null; // the tile then simply has no icon
         }
