@@ -2,6 +2,8 @@
 
 A full-screen tile start menu for Windows, in the style of the Windows 10 Start menu.
 
+![SweWolf Start Menu showing the Default layout, with program tiles in the groups Programs, Web Browsers, Games and AI](Assets/Screenshot.png)
+
 ## Features
 
 - A full-screen menu with tiles (Small, Medium, Wide and Large) in groups
