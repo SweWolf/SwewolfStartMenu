@@ -129,7 +129,7 @@ public static class SiteIcons
     }
 
     /// <summary>The largest picture in the data; null when it is none that Windows can read (SVG, or an error page).</summary>
-    private static BitmapSource? Decode(byte[] bytes)
+    internal static BitmapSource? Decode(byte[] bytes)
     {
         try
         {

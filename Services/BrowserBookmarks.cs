@@ -237,7 +237,7 @@ public static class BrowserBookmarks
 
     private static readonly Dictionary<(char, int), ImageSource> Letters = new();
 
-    private static ImageSource LetterIcon(string url, string name)
+    internal static ImageSource LetterIcon(string url, string name)
     {
         string site = Site(url);
         char letter = char.ToUpperInvariant((name + site).FirstOrDefault(char.IsLetterOrDigit, '?'));

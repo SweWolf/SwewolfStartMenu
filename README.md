@@ -12,6 +12,7 @@ A full-screen tile start menu for Windows, in the style of the Windows 10 Start 
 - **Run with arguments...** in the right-click menu of a program starts it with arguments you type; the last ones are remembered
 - **Add title here...** (right-click an empty spot in a group) puts a title on the grid, above the tiles it names; drag it like a tile
 - A tile made for a program is named as the program calls itself (from the .exe file's properties)
+- **SweWolf Software applications** in the Layout menu: the public SweWolf apps as tiles, with their icons, from a list that can be updated on GitHub
 - Website tiles show the site's own icon, fetched from the site itself and kept on the computer
 - **Paste** with Ctrl+V (or Add tile > Paste from clipboard): copied files and shortcuts, or a path or web address as text
 - **Menu width** in Settings: cover only the left part of the screen, from 50 to 100%

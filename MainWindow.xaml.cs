@@ -378,11 +378,43 @@ public partial class MainWindow : Window
 
     private void OpenWindowsSettings() => ShowLayout(WindowsSettings.Load(CellRows));
 
+    private void OpenSwewolfApps()
+    {
+        ShowLayout(SwewolfApps.Load(CellRows));
+        _ = UpdateSwewolfApps();
+    }
+
+    /// <summary>The newer list is shown at once, unless the user has gone on to something else meanwhile.</summary>
+    private async Task UpdateSwewolfApps()
+    {
+        if (await SwewolfApps.Update() && !_closing && _layout.FilePath == SwewolfApps.LayoutPath)
+            ShowLayout(SwewolfApps.Load(CellRows));
+    }
+
+    private void ShowDownloadPage(Tile tile)
+    {
+        var answer = MessageBox.Show(this,
+            $"{tile.Name} was not found on this computer. It belongs in a folder next to the start menu's own folder.\n\n" +
+            $"It can be downloaded from {tile.DownloadPage}\n\nDo you want to open that page?",
+            "SweWolf Start Menu", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(tile.DownloadPage!) { UseShellExecute = true });
+            LeaveMenu();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            ShowMessage($"The page could not be opened:\n{ex.Message}", MessageBoxImage.Warning);
+        }
+    }
+
     /// <summary>Makes a layout that is not from a file again.</summary>
     private void ReopenReadOnly()
     {
         if (_layout.FilePath == ControlPanel.LayoutPath) OpenControlPanel();
         else if (_layout.FilePath == WindowsSettings.LayoutPath) OpenWindowsSettings();
+        else if (_layout.FilePath == SwewolfApps.LayoutPath) OpenSwewolfApps();
         else OpenBookmarks(_layout.FilePath);
     }
 
@@ -457,6 +489,14 @@ public partial class MainWindow : Window
         };
         windowsSettings.Click += (_, _) => OpenWindowsSettings();
         menu.Items.Add(windowsSettings);
+        var swewolfApps = new MenuItem
+        {
+            Header = SwewolfApps.Name,
+            IsCheckable = true,
+            IsChecked = _layout.FilePath == SwewolfApps.LayoutPath
+        };
+        swewolfApps.Click += (_, _) => OpenSwewolfApps();
+        menu.Items.Add(swewolfApps);
         menu.Items.Add(new Separator());
 
         if (!_layout.IsReadOnly) menu.Items.Add(AddTileMenu());
@@ -807,6 +847,7 @@ public partial class MainWindow : Window
         if (!click || tile!.IsHeading) return;
         if (tile!.IsFolder) OpenFolder(tile);
         else if (tile.Url != null) OpenBookmark(tile.Url);
+        else if (tile.DownloadPage != null) ShowDownloadPage(tile);
         else Launch(tile.EffectivePath);
     }
 
@@ -947,6 +988,7 @@ public partial class MainWindow : Window
         if (_layout.IsReadOnly)
         {
             if (tile.IsFolder) AddItem(menu, "Open", (_, _) => OpenFolder(tile));
+            else if (tile.DownloadPage != null) AddItem(menu, "Open download page...", (_, _) => ShowDownloadPage(tile));
             else if (tile.Url == null) AddItem(menu, "Open", (_, _) => Launch(tile.Path)); // a Control Panel or Settings item
             else
             {

@@ -1,0 +1,11 @@
+{
+  "updated": "2026-12-29",
+  "apps": [
+    {"group": "Applications and tools", "name": "SweWolf File Explorer", "app": "SwewolfFileExplorer", "icon": "Resourses/fluent_file_explorer.ico", "description": "A file manager with tabs, a folder tree, bookmarks, a details pane and archives as folders."},
+    {"group": "Applications and tools", "name": "File Info Viewer", "app": "FileInfoViewer", "icon": "Resources/FileInfoViewer.ico", "description": "Collects and shows detailed metadata about files in an HTML report."},
+    {"group": "Applications and tools", "name": "SweWolf Media Player", "app": "SwewolfMediaPlayer", "icon": "Resources/SwewolfMediaPlayer.ico", "description": "A media player with frame stepping and frame saving."},
+    {"group": "Applications and tools", "name": "MP3 to MP4", "app": "MP3toMP4", "icon": "Resources/MP3_to_MP4_Converter.ico", "description": "Turns an audio file into a video file with a picture, video clips, a black screen or text."},
+    {"group": "Applications and tools", "name": "Split Media Files", "app": "SplitMediaFiles", "icon": "Resources/SplitMediaFiles.ico", "description": "Splits an audio or video file into segments, trims a range or removes one, using FFmpeg."},
+    {"group": "Applications and tools", "name": "FFmpeg Assistant", "app": "FFmpegAssistant", "icon": "Resources/FFmpegAssistant.ico", "description": "Downloads and saves video streams using FFmpeg, with progress and automatic episode naming."}
+  ]
+}

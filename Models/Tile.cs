@@ -45,6 +45,14 @@ public class Tile : INotifyPropertyChanged
     [JsonIgnore]
     public string? Url { get; init; }
 
+    /// <summary>What a made tile's tooltip says under the name (a SweWolf app's description).</summary>
+    [JsonIgnore]
+    public string? Info { get; init; }
+
+    /// <summary>For a SweWolf app that is not on this computer: where it is downloaded. The tile has no Path then.</summary>
+    [JsonIgnore]
+    public string? DownloadPage { get; init; }
+
     /// <summary>A picture that is not loaded from a file (a bookmark's).</summary>
     [JsonIgnore]
     public ImageSource? FixedIcon { get; init; }
@@ -167,6 +175,7 @@ public class Tile : INotifyPropertyChanged
         get
         {
             if (IsFolder || !AppPaths.ShowTileComment) return Name;
+            if (Info != null) return Name + "\n\n" + Info;
             if (Url != null) return Name + "\n\n" + (Url.Length > 120 ? Url[..120] + "..." : Url);
             _comment ??= ShortcutInfo.Comment(EffectivePath);
             // No comment, or one that only repeats the name: show just the name. Otherwise a blank line between.

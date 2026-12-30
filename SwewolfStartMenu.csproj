@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\Windows10StartScreen.ico" />
+    <EmbeddedResource Include="Assets\Apps\*.ico" LogicalName="apps/%(Filename).ico" />
+    <EmbeddedResource Include="swewolf-apps.json" LogicalName="swewolf-apps.json" />
   </ItemGroup>
 
 </Project>
