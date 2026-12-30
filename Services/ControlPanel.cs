@@ -91,10 +91,14 @@ public static class ControlPanel
         }
     }
 
-    /// <summary>Medium tiles in alphabetical order, four across (more when they would not fit on the screen).</summary>
-    internal static void AddGroup(ObservableCollection<TileGroup> groups, string title, IEnumerable<Tile> items, int cellRows)
+    /// <summary>
+    /// Medium tiles in alphabetical order (or as they come, with <paramref name="keepOrder"/>), four across (more when
+    /// they would not fit on the screen).
+    /// </summary>
+    internal static void AddGroup(ObservableCollection<TileGroup> groups, string title, IEnumerable<Tile> items, int cellRows,
+        bool keepOrder = false)
     {
-        var tiles = items.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var tiles = (keepOrder ? items : items.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)).ToList();
         if (tiles.Count == 0) return;
 
         int rows = Math.Max(cellRows / 2, 1);

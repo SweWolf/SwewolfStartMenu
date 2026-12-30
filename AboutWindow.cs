@@ -24,6 +24,9 @@ public class AboutWindow : Window
     /// <summary>True when the window was closed because the web page was opened.</summary>
     public bool LinkOpened { get; private set; }
 
+    /// <summary>True when the window was closed with the Help button.</summary>
+    public bool HelpWanted { get; private set; }
+
     public AboutWindow()
     {
         Title = $"About {AppPaths.AppName}";
@@ -68,11 +71,23 @@ public class AboutWindow : Window
         {
             Content = "Close",
             Width = 80,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 16, 0, 0),
             IsDefault = true,
             IsCancel = true
         };
+        var help = new Button { Content = "Help", Width = 80, Margin = new Thickness(0, 0, 8, 0), ToolTip = "Open the help file (F1)" };
+        help.Click += (_, _) =>
+        {
+            HelpWanted = true;
+            Close();
+        };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 16, 0, 0)
+        };
+        buttons.Children.Add(help);
+        buttons.Children.Add(close);
 
         var body = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
         body.Children.Add(new TextBlock
@@ -85,7 +100,7 @@ public class AboutWindow : Window
         body.Children.Add(new TextBlock { Text = "Built with:", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 4) });
         body.Children.Add(new TextBlock { Text = "\u2022 .NET 10 / WPF", Opacity = 0.85 });
         body.Children.Add(new TextBlock { Text = "\u2022 SQLite, the copy in Windows (the site icons of bookmarks)", Opacity = 0.85 });
-        body.Children.Add(close);
+        body.Children.Add(buttons);
 
         var panel = new StackPanel();
         panel.Children.Add(new Border { Background = BannerBrush, Padding = new Thickness(20, 16, 20, 16), Child = header });

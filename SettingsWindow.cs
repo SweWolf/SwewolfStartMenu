@@ -42,6 +42,13 @@ public class SettingsWindow : Window
         ToolTip = "The search box and the buttons above the tiles are invisible until you point at them. They also show while you search or All apps is open. Not recommended for touch screens."
     };
 
+    private readonly CheckBox _checkUpdates = new()
+    {
+        Content = "Check for a new version at startup",
+        IsChecked = AppPaths.CheckForUpdatesOnStartup,
+        ToolTip = "On: when the start menu starts it asks GitHub whether a newer version has been released. If there is one, a link appears at the top right. Nothing is downloaded or installed, and nothing is sent except the request itself."
+    };
+
     private readonly Slider _width = PercentSlider(AppPaths.MinMenuWidth, AppPaths.MenuWidth);
 
     private readonly Slider _opacity = PercentSlider(0, AppPaths.BackgroundOpacity);
@@ -101,6 +108,7 @@ public class SettingsWindow : Window
             AppPaths.MinimizeOnLaunch = _minimize.IsChecked == true;
             AppPaths.ShowTaskbar = _showTaskbar.IsChecked == true;
             AppPaths.HideTopBar = _hideTopBar.IsChecked == true;
+            AppPaths.CheckForUpdatesOnStartup = _checkUpdates.IsChecked == true;
             AppPaths.MenuWidth = (int)Math.Round(_width.Value);
             AppPaths.BackgroundOpacity = (int)Math.Round(_opacity.Value);
             DialogResult = true;
@@ -127,6 +135,8 @@ public class SettingsWindow : Window
             "How much of the screen's width the menu covers, from the left edge. Below 100%, the menu closes when you click beside it, or minimizes if that setting is on. The default is 100%."));
         panel.Children.Add(PercentRow("Background _opacity:", _opacity, previewOpacity,
             $"How much the background hides what is behind the menu. 100% hides it completely. The default is {AppPaths.DefaultBackgroundOpacity}%."));
+        panel.Children.Add(new TextBlock { Text = "Updates", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 8) });
+        panel.Children.Add(_checkUpdates);
         panel.Children.Add(buttons);
         Content = panel;
     }

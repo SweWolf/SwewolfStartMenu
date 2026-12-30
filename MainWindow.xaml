@@ -156,7 +156,12 @@
                            VerticalAlignment="Center" Margin="4,0,0,0" Padding="8,3" Background="{DynamicResource PlateBrush}"/>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" x:Name="BarButtons" Orientation="Horizontal">
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <!-- A newer release: stays visible also when the top bar is hidden, or it would not be noticed -->
+            <Button x:Name="NewVersionButton" Visibility="Collapsed" Style="{StaticResource BarButton}"
+                    Foreground="#FFFFD250" FontWeight="Bold" Click="NewVersion_Click"
+                    ToolTip="A newer version has been released. Click to open its page on GitHub."/>
+            <StackPanel x:Name="BarButtons" Orientation="Horizontal">
                 <ToggleButton x:Name="AllAppsButton" Content="All apps" Style="{StaticResource BarToggle}"
                               Click="AllAppsButton_Click"/>
                 <Button x:Name="LayoutButton" Content="Layout &#x25BE;" Style="{StaticResource BarButton}"
@@ -166,6 +171,7 @@
                 <Button Content="&#x2699;" FontFamily="Segoe UI Symbol" FontSize="22" Padding="12,0" ToolTip="Settings" Style="{StaticResource BarButton}"
                         Click="SettingsButton_Click"/>
                 <Button Content="&#x2715;" ToolTip="Close (Esc)" Style="{StaticResource CloseBarButton}" Click="CloseButton_Click"/>
+            </StackPanel>
             </StackPanel>
         </Grid>
         </Border>

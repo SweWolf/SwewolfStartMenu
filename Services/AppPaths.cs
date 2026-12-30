@@ -49,6 +49,8 @@ public static class AppPaths
 
         public int MenuWidth { get; set; } = 100;
 
+        public bool CheckForUpdatesOnStartup { get; set; } = true;
+
         /// <summary>The arguments typed last for a program, by its path.</summary>
         public Dictionary<string, string> Arguments { get; set; } = new();
     }
@@ -164,6 +166,18 @@ public static class AppPaths
         {
             var data = ReadSettings();
             data.MenuWidth = Math.Clamp(value, MinMenuWidth, 100);
+            WriteSettings(data);
+        }
+    }
+
+    /// <summary>Settings > ask GitHub at startup whether a newer version has been released. On by default.</summary>
+    public static bool CheckForUpdatesOnStartup
+    {
+        get => ReadSettings().CheckForUpdatesOnStartup;
+        set
+        {
+            var data = ReadSettings();
+            data.CheckForUpdatesOnStartup = value;
             WriteSettings(data);
         }
     }

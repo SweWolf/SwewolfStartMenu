@@ -133,7 +133,7 @@ public static class SwewolfApps
 
         var groups = new ObservableCollection<TileGroup>();
         foreach (var group in tiles.GroupBy(t => t.Group)) // in the order of the list
-            ControlPanel.AddGroup(groups, group.Key, group.Select(t => t.Tile), cellRows);
+            ControlPanel.AddGroup(groups, group.Key, group.Select(t => t.Tile), cellRows, keepOrder: true);
         return new StartLayout { Name = Name, FilePath = LayoutPath, IsReadOnly = true, Groups = groups };
     }
 

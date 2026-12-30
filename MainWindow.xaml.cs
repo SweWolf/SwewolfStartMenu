@@ -80,7 +80,30 @@ public partial class MainWindow : Window
             Activate();
             // The tiles have a place on the screen now, so the number of visible rows can be worked out.
             Dispatcher.BeginInvoke(UpdateMaxRows, DispatcherPriority.Loaded);
+            if (AppPaths.CheckForUpdatesOnStartup) _ = CheckForUpdateAsync();
         };
+    }
+
+    private string? _updateReleasePageUrl;
+
+    /// <summary>
+    /// Asks GitHub Releases once, in the background (fails silently when offline); a newer version shows a link at the
+    /// top right. Nothing is downloaded or installed. The version is read like the About window does.
+    /// </summary>
+    private async Task CheckForUpdateAsync()
+    {
+        var current = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        var result = await GitHubUpdateChecker.CheckAsync("SweWolf", "SwewolfStartMenu", current);
+        if (result is not { IsUpdateAvailable: true } || _closing) return;
+        _updateReleasePageUrl = result.ReleasePageUrl;
+        NewVersionButton.Content = $"Version {result.LatestVersion} available";
+        NewVersionButton.Visibility = Visibility.Visible;
+    }
+
+    private void NewVersion_Click(object sender, RoutedEventArgs e)
+    {
+        if (Uri.TryCreate(_updateReleasePageUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            OpenWebPage(uri.AbsoluteUri);
     }
 
     private void FillScreen() => FillScreen(AppPaths.MenuWidth);
@@ -397,10 +420,14 @@ public partial class MainWindow : Window
             $"{tile.Name} was not found on this computer. It belongs in a folder next to the start menu's own folder.\n\n" +
             $"It can be downloaded from {tile.DownloadPage}\n\nDo you want to open that page?",
             "SweWolf Start Menu", MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        if (answer == MessageBoxResult.Yes) OpenWebPage(tile.DownloadPage!);
+    }
+
+    private void OpenWebPage(string address)
+    {
         try
         {
-            Process.Start(new ProcessStartInfo(tile.DownloadPage!) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
             LeaveMenu();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -536,6 +563,9 @@ public partial class MainWindow : Window
         }
         menu.Items.Add(new Separator());
         if (_folder != null) AddItem(menu, "Back", BackButton_Click);
+        var help = NewItem($"{AppPaths.AppName} Help", (_, _) => ShowHelp());
+        help.InputGestureText = "F1";
+        menu.Items.Add(help);
         AddItem(menu, "Close", (_, _) => Close());
         ShowMenu((FrameworkElement)sender, menu, e);
     }
@@ -1335,13 +1365,20 @@ public partial class MainWindow : Window
 
     // ---------- Window ----------
 
+    /// <summary>Help (F1): opens the help file in the browser, and gets out of its way.</summary>
+    private void ShowHelp()
+    {
+        if (HelpFiles.OpenHelp(AppPaths.AppName)) LeaveMenu();
+    }
+
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
     private void AboutButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new AboutWindow { Owner = this };
         window.ShowDialog();
-        if (window.LinkOpened) LeaveMenu(); // the menu is on top of everything and would hide the browser
+        if (window.HelpWanted) ShowHelp();
+        else if (window.LinkOpened) LeaveMenu(); // the menu is on top of everything and would hide the browser
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -1380,6 +1417,11 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && CanPasteTiles() && PasteTiles(SpotUnderMouse()))
         {
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F1)
+        {
+            ShowHelp();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
